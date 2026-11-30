@@ -38,13 +38,25 @@ import {
   updateLoyaltyProgram,
 } from '@/services/customersService';
 import { Gift, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { JourneyStepsEditor } from '@/components/customers/loyalty/JourneyStepsEditor';
+import {
+  describeJourneyStep,
+  journeyStepsFromProgram,
+  journeyStepsToPayload,
+  newJourneyStep,
+  validateJourneySteps,
+  type JourneyStepForm,
+} from '@/components/customers/loyalty/journeySteps';
 
 interface ProgramFormData {
   name: string;
   description: string;
   available: boolean;
-  type: 'orders_count' | 'total_spent' | 'product_count';
+  type: 'orders_count' | 'total_spent' | 'product_count' | 'journey';
   target_value: number;
+  /** Parcours : fin (recommencer ou s'arrêter) et étapes. */
+  journey_end: 'loop' | 'stop';
+  journey_steps: JourneyStepForm[];
   target_order_types: string[];
   target_product_ids: string[];
   reward_type: 'fixed_discount' | 'percent_discount' | 'free_product';
@@ -66,6 +78,8 @@ const INITIAL_FORM_DATA: ProgramFormData = {
   available: true,
   type: 'orders_count',
   target_value: 10,
+  journey_end: 'loop',
+  journey_steps: [],
   target_order_types: ['IN', 'TAKE_AWAY', 'DELIVERY'],
   target_product_ids: [],
   reward_type: 'fixed_discount',
@@ -202,6 +216,8 @@ const LoyaltyPrograms = () => {
         available: program.is_active,
         type: program.type,
         target_value: program.type === 'total_spent' ? (program.target_value / 100) : program.target_value,
+        journey_end: program.journey?.end ?? 'loop',
+        journey_steps: journeyStepsFromProgram(program.journey),
         target_order_types: program.target_order_types?.length ? program.target_order_types : ['IN', 'TAKE_AWAY', 'DELIVERY'],
         target_product_ids: (program.target_products || []).map((product) => product.id),
         reward_type: program.reward_type || 'fixed_discount',
@@ -236,6 +252,53 @@ const LoyaltyPrograms = () => {
         description: 'Selectionnez au moins un type de commande cible',
         variant: 'destructive',
       });
+      return;
+    }
+
+    if (formData.type === 'journey') {
+      const journeyError = validateJourneySteps(formData.journey_steps);
+      if (journeyError) {
+        toast({ title: 'Erreur', description: journeyError, variant: 'destructive' });
+        return;
+      }
+      setIsSaving(true);
+      try {
+        const steps = journeyStepsToPayload(formData.journey_steps);
+        const payload: LoyaltyProgramMutationPayload = {
+          name: formData.name,
+          description: formData.description,
+          available: formData.available,
+          journey: { end: formData.journey_end, steps },
+          target: {
+            type: 'journey',
+            value: steps.reduce((sum, step) => sum + step.orders_required, 0),
+            order_types: formData.target_order_types.join(' '),
+            product_ids: [],
+          },
+          reward: {
+            type: steps[0].reward_type,
+            value: steps[0].reward_value,
+            order_types: formData.target_order_types.join(' '),
+            min_order_value: 0,
+            max_rewards_per_order: 1,
+            product_ids: [],
+          },
+        };
+        if (editingId) {
+          await updateLoyaltyProgram(editingId, payload);
+          toast({ title: 'Succès', description: 'Parcours mis à jour' });
+        } else {
+          await createLoyaltyProgram(payload);
+          toast({ title: 'Succès', description: 'Parcours créé' });
+        }
+        setIsDialogOpen(false);
+        resetForm();
+        await loadPrograms();
+      } catch (error) {
+        toast({ title: 'Erreur', description: 'Impossible de sauvegarder le parcours', variant: 'destructive' });
+      } finally {
+        setIsSaving(false);
+      }
       return;
     }
 
@@ -395,6 +458,11 @@ const LoyaltyPrograms = () => {
   };
 
   const formatTargetSummary = (program: LoyaltyProgram) => {
+    if (program.type === 'journey') {
+      const count = program.journey?.steps.length ?? 0;
+      return `Parcours en ${count} étape${count > 1 ? 's' : ''}${program.journey?.end === 'stop' ? '' : ', en boucle'}`;
+    }
+
     if (program.type === 'orders_count') {
       return `${program.target_value} commandes`;
     }
@@ -407,6 +475,10 @@ const LoyaltyPrograms = () => {
   };
 
   const formatRewardSummary = (program: LoyaltyProgram) => {
+    if (program.type === 'journey') {
+      return (program.journey?.steps ?? []).map((step) => describeJourneyStep(step)).join(' → ') || '-';
+    }
+
     if (program.reward_type === 'fixed_discount') {
       return `${((program.reward_value ?? 0) / 100).toFixed(2)} EUR de reduction`;
     }
@@ -575,7 +647,7 @@ const LoyaltyPrograms = () => {
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="general">General</TabsTrigger>
               <TabsTrigger value="target">Cible</TabsTrigger>
-              <TabsTrigger value="reward">Recompense</TabsTrigger>
+              <TabsTrigger value="reward">{formData.type === 'journey' ? 'Étapes' : 'Recompense'}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="general" className="space-y-4 pt-4">
@@ -619,7 +691,13 @@ const LoyaltyPrograms = () => {
                 <Label htmlFor="type">Type de programme</Label>
                 <Select
                   value={formData.type}
-                  onValueChange={(value: ProgramFormData['type']) => setFormData({ ...formData, type: value })}
+                  onValueChange={(value: ProgramFormData['type']) =>
+                    setFormData({
+                      ...formData,
+                      type: value,
+                      journey_steps: value === 'journey' && formData.journey_steps.length === 0 ? [newJourneyStep()] : formData.journey_steps,
+                    })
+                  }
                 >
                   <SelectTrigger className="mt-2">
                     <SelectValue />
@@ -628,10 +706,33 @@ const LoyaltyPrograms = () => {
                     <SelectItem value="orders_count">Nombre de commandes</SelectItem>
                     <SelectItem value="total_spent">Montant depense</SelectItem>
                     <SelectItem value="product_count">Nombre de produits</SelectItem>
+                    <SelectItem value="journey">Parcours de récompenses (entrée, puis dessert, puis…)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
+              {formData.type === 'journey' && (
+                <div>
+                  <Label>Après la dernière étape</Label>
+                  <Select
+                    value={formData.journey_end}
+                    onValueChange={(value: 'loop' | 'stop') => setFormData({ ...formData, journey_end: value })}
+                  >
+                    <SelectTrigger className="mt-2">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="loop">Le parcours recommence à la première étape</SelectItem>
+                      <SelectItem value="stop">Le parcours s'arrête</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Les étapes se définissent dans l'onglet « Étapes ».
+                  </p>
+                </div>
+              )}
+
+              {formData.type !== 'journey' && (
               <div>
                 <Label htmlFor="target">{getTargetFieldLabel(formData.type)}</Label>
                 <Input
@@ -648,6 +749,7 @@ const LoyaltyPrograms = () => {
                   className="mt-2"
                 />
               </div>
+              )}
 
               {formData.type === 'product_count' && (
                 <div className="space-y-2">
@@ -693,6 +795,15 @@ const LoyaltyPrograms = () => {
             </TabsContent>
 
             <TabsContent value="reward" className="space-y-4 pt-4">
+              {formData.type === 'journey' ? (
+                <JourneyStepsEditor
+                  steps={formData.journey_steps}
+                  onChange={(steps) => setFormData({ ...formData, journey_steps: steps })}
+                  products={products}
+                  productsLoading={productsLoading}
+                />
+              ) : (
+              <>
               <div>
                 <Label htmlFor="reward-type">Type de recompense</Label>
                 <Select
@@ -812,6 +923,8 @@ const LoyaltyPrograms = () => {
                   ))}
                 </div>
               </div>
+              </>
+              )}
             </TabsContent>
           </Tabs>
 

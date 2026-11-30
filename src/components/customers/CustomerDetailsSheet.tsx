@@ -13,7 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   Phone, Mail, MapPin, ShoppingBag, DollarSign, TrendingUp,
-  ExternalLink, Edit2, Crown, Gift, Check, Ban, Loader2
+  ExternalLink, Edit2, Crown, Gift, Check, Ban, Loader2, Plus, Trash2
 } from "lucide-react";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
@@ -21,10 +21,13 @@ import { toast } from "sonner";
 import {
   Customer, CustomerOrder, CustomerLoyalty, LoyaltyProgram, Reward,
   getCustomerOrders, getCustomerLoyalty, updateLoyaltyProgress, updateRewardStatus,
+  deleteCustomerReward, describeRewardError,
   unblockCustomer, describeBlockCustomerError,
   acquisitionSourceLabels, deliveryTypeLabels
 } from "@/services/customersService";
 import { CustomerBlockDialog } from "@/components/customers/CustomerBlockDialog";
+import { CustomerRewardDialog } from "@/components/customers/loyalty/CustomerRewardDialog";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { useCustomerBlockReasons } from "@/hooks/useCustomerBlockReasons";
 import { formatCents } from '@/lib/money';
 
@@ -51,6 +54,9 @@ const CustomerDetailsSheet = ({ customer, open, onOpenChange, onOrderClick, canM
   const [loadingLoyalty, setLoadingLoyalty] = useState(false);
   const [activeTab, setActiveTab] = useState("general");
   const [editingProgram, setEditingProgram] = useState<string | null>(null);
+  const [rewardDialogOpen, setRewardDialogOpen] = useState(false);
+  const [rewardToDelete, setRewardToDelete] = useState<Reward | null>(null);
+  const [deletingReward, setDeletingReward] = useState(false);
   const [newProgramValue, setNewProgramValue] = useState("");
   const [blockOpen, setBlockOpen] = useState(false);
   const [unblocking, setUnblocking] = useState(false);
@@ -204,6 +210,28 @@ const CustomerDetailsSheet = ({ customer, open, onOpenChange, onOrderClick, canM
     } catch (error) {
       toast.error("Erreur lors de la mise à jour");
     }
+  };
+
+  const handleDeleteReward = async () => {
+    if (!customer || !rewardToDelete) return;
+    setDeletingReward(true);
+    try {
+      await deleteCustomerReward(customer.id, rewardToDelete.id);
+      toast.success("Récompense supprimée");
+      setRewardToDelete(null);
+      loadLoyalty();
+    } catch (error) {
+      toast.error(describeRewardError(error));
+    } finally {
+      setDeletingReward(false);
+    }
+  };
+
+  const rewardStatusLabel: Record<Reward["status"], string> = {
+    available: "Disponible",
+    used: "Utilisée",
+    expired: "Expirée",
+    revoked: "Supprimée",
   };
 
   const handleToggleReward = async (reward: Reward, isAvailable: boolean) => {
@@ -554,6 +582,21 @@ const CustomerDetailsSheet = ({ customer, open, onOpenChange, onOrderClick, canM
                                 </PopoverContent>
                               </Popover>
                             </div>
+                            {program.type === "journey" ? (
+                              <div className="space-y-1 text-sm">
+                                {program.next_step ? (
+                                  <p>
+                                    Prochaine étape {program.next_step}/{program.steps_count} : <span className="font-medium">{program.next_step_label || "récompense"}</span>
+                                    {program.orders_remaining !== undefined && (
+                                      <> — encore {program.orders_remaining} commande{program.orders_remaining > 1 ? "s" : ""}</>
+                                    )}
+                                  </p>
+                                ) : (
+                                  <p className="text-muted-foreground">Parcours terminé</p>
+                                )}
+                                <p className="text-xs text-muted-foreground">Commandes comptées : {program.current_value}</p>
+                              </div>
+                            ) : (
                             <div className="space-y-1">
                               <div className="flex justify-between text-sm">
                                 <span>{currentTierProgress} / {program.target_value} avant prochaine récompense</span>
@@ -562,6 +605,7 @@ const CustomerDetailsSheet = ({ customer, open, onOpenChange, onOrderClick, canM
                               <Progress value={currentTierPercentage} className="h-2" />
                               <p className="text-xs text-muted-foreground">Total enregistré: {program.current_value}</p>
                             </div>
+                            )}
                           </CardContent>
                         </Card>
                         );
@@ -572,16 +616,22 @@ const CustomerDetailsSheet = ({ customer, open, onOpenChange, onOrderClick, canM
 
                 {/* Rewards */}
                 <div>
-                  <h3 className="font-semibold mb-3 flex items-center gap-2">
-                    <Gift className="h-4 w-4" />
-                    Récompenses
-                  </h3>
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <h3 className="font-semibold flex items-center gap-2">
+                      <Gift className="h-4 w-4" />
+                      Récompenses
+                    </h3>
+                    <Button size="sm" variant="outline" onClick={() => setRewardDialogOpen(true)}>
+                      <Plus className="mr-1 h-4 w-4" />
+                      Offrir une récompense
+                    </Button>
+                  </div>
                   {loyalty.rewards.length === 0 ? (
                     <p className="text-sm text-muted-foreground">Aucune récompense</p>
                   ) : (
                     <div className="space-y-3">
                       {loyalty.rewards.map(reward => (
-                        <Card key={reward.id} className={reward.is_used ? "opacity-60" : ""}>
+                        <Card key={reward.id} className={reward.status !== "available" ? "opacity-60" : ""}>
                           <CardContent className="p-4">
                             <div className="flex items-center justify-between">
                               <div>
@@ -591,19 +641,33 @@ const CustomerDetailsSheet = ({ customer, open, onOpenChange, onOrderClick, canM
                                   {reward.reward_type === "free_product" && `Produit offert`}
                                   {reward.is_used && <Check className="h-4 w-4 text-muted-foreground" />}
                                 </p>
-                                <p className="text-sm text-muted-foreground">{reward.program_name}</p>
+                                <p className="text-sm text-muted-foreground">
+                                  {reward.source === "manual"
+                                    ? `Offerte par l'équipe${reward.note ? ` — ${reward.note}` : ""}`
+                                    : `${reward.program_name}${reward.journey_step ? ` — étape ${reward.journey_step}` : ""}`}
+                                </p>
                                 <p className="text-xs text-muted-foreground">
                                   {format(new Date(reward.created_at), "dd/MM/yyyy")}
+                                  {reward.expires_at && ` · jusqu'au ${format(new Date(reward.expires_at), "dd/MM/yyyy")}`}
+                                  {reward.min_order_value ? ` · dès ${formatCents(reward.min_order_value)}` : ""}
                                 </p>
                               </div>
                               <div className="flex items-center gap-2">
-                                <span className="text-sm text-muted-foreground">
-                                  {reward.is_used ? "Utilisée" : "Disponible"}
-                                </span>
-                                <Switch
-                                  checked={!reward.is_used}
-                                  onCheckedChange={(isAvailable) => handleToggleReward(reward, isAvailable)}
-                                />
+                                <Badge variant={reward.status === "available" ? "default" : "secondary"}>
+                                  {rewardStatusLabel[reward.status]}
+                                </Badge>
+                                {(reward.status === "available" || reward.status === "used") && (
+                                  <Switch
+                                    checked={reward.status === "available"}
+                                    onCheckedChange={(isAvailable) => handleToggleReward(reward, isAvailable)}
+                                    aria-label="Disponible"
+                                  />
+                                )}
+                                {reward.status === "available" && (
+                                  <Button variant="ghost" size="icon" onClick={() => setRewardToDelete(reward)} aria-label="Supprimer la récompense">
+                                    <Trash2 className="h-4 w-4 text-destructive" />
+                                  </Button>
+                                )}
                               </div>
                             </div>
                           </CardContent>
@@ -624,6 +688,23 @@ const CustomerDetailsSheet = ({ customer, open, onOpenChange, onOrderClick, canM
 
         {/* Rendu DANS le SheetContent : la fiche est non modale, un clic dans une
             boîte rendue ailleurs serait vu comme un clic "à l'extérieur". */}
+        <CustomerRewardDialog
+          open={rewardDialogOpen}
+          onOpenChange={setRewardDialogOpen}
+          customerId={customer.id}
+          customerName={displayName}
+          onCreated={loadLoyalty}
+        />
+        <ConfirmDialog
+          open={rewardToDelete !== null}
+          onOpenChange={(open) => !open && setRewardToDelete(null)}
+          title="Supprimer la récompense ?"
+          description="Le client ne pourra plus l'utiliser. Elle reste visible dans l'historique."
+          confirmText="Supprimer"
+          isDangerous
+          isLoading={deletingReward}
+          onConfirm={handleDeleteReward}
+        />
         {canManage && (
           <CustomerBlockDialog
             open={blockOpen}
