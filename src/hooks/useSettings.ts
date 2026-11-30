@@ -100,7 +100,31 @@ export const useUserProfile = () => {
     }
   };
 
-  return { profile, isLoading, isSaving, updateProfile, refreshProfile, uploadAvatar, updateMfaType };
+  // Consentement enregistré dès le clic, comme le MFA : il se retire aussi
+  // simplement qu'il se donne.
+  const updateAcceptsMarketing = async (acceptsMarketing: boolean) => {
+    try {
+      setIsSaving(true);
+      const updated = await settingsService.updateUserProfile({ accepts_marketing: acceptsMarketing });
+      setProfile(updated);
+      toast({
+        title: acceptsMarketing ? 'Inscription enregistrée' : 'Désinscription enregistrée',
+        description: acceptsMarketing
+          ? 'Vous recevrez nos conseils et actualités par e-mail.'
+          : 'Vous ne recevrez plus nos conseils et actualités par e-mail.',
+      });
+    } catch (error) {
+      toast({
+        title: 'Erreur',
+        description: "Impossible d'enregistrer votre choix.",
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return { profile, isLoading, isSaving, updateProfile, refreshProfile, uploadAvatar, updateMfaType, updateAcceptsMarketing };
 };
 
 export const useEstablishmentSettings = () => {

@@ -17,6 +17,9 @@ export interface UserProfile {
   email_verified?: boolean;
   phone_verified?: boolean;
   mfa_type?: MfaType;
+  // Conseils et actualités de Wello Resto par e-mail : choisi à l'inscription,
+  // modifiable dans Mon profil.
+  accepts_marketing?: boolean;
 }
 
 export interface EstablishmentInfo {
@@ -38,6 +41,9 @@ export interface EstablishmentInfo {
   text_color: string;
   is_open: boolean;
   logo_url?: string;
+  // Type d'établissement (codes de RESTAURATION_ARCHETYPES), choisi à
+  // l'inscription. Vide si jamais renseigné ; l'API ignore un envoi vide.
+  establishment_type?: string;
 }
 
 export interface EstablishmentTimings {

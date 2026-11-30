@@ -1,4 +1,5 @@
 import { FieldConfig } from "@/types/settings";
+import { RESTAURATION_ARCHETYPES } from "@/types/signupTunnel";
 
 export const userProfileFields: FieldConfig[] = [
   { key: 'firstname', label: 'Prénom', type: 'text', group: 'profile', placeholder: 'Votre prénom' },
@@ -10,6 +11,15 @@ export const userProfileFields: FieldConfig[] = [
 
 export const establishmentInfoFields: FieldConfig[] = [
   { key: 'name', label: 'Nom de l\'établissement', type: 'text', group: 'info', placeholder: 'Nom du restaurant' },
+  {
+    key: 'establishment_type',
+    label: 'Type d\'établissement',
+    type: 'select',
+    group: 'info',
+    placeholder: 'Choisir un type',
+    options: RESTAURATION_ARCHETYPES.map((a) => ({ value: a.code, label: a.label })),
+    description: 'Choisi à l\'inscription. Le modifier ne change aucun réglage de votre caisse.',
+  },
   { key: 'phone', label: 'Téléphone', type: 'tel', group: 'info', placeholder: '01 02 03 04 05' },
   {
     key: 'email',

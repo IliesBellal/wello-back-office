@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { User, Shield, Mail, Phone, Check, ShieldCheck, ShieldOff } from "lucide-react";
+import { User, Shield, Mail, Phone, Check, ShieldCheck, ShieldOff, Newspaper } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useUserProfile } from "@/hooks/useSettings";
 import { SettingsSection } from "./SettingsSection";
@@ -17,7 +17,7 @@ import { isValidPhoneNumber, parsePhoneNumber } from "react-phone-number-input";
 import { toast } from "@/hooks/use-toast";
 
 export const ProfileTab = () => {
-  const { profile, isLoading, isSaving, updateProfile, refreshProfile, uploadAvatar, updateMfaType } = useUserProfile();
+  const { profile, isLoading, isSaving, updateProfile, refreshProfile, uploadAvatar, updateMfaType, updateAcceptsMarketing } = useUserProfile();
   const { settings: establishmentSettings } = useEstablishmentSettings();
   const [formData, setFormData] = useState<UserProfile | null>(null);
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
@@ -295,6 +295,36 @@ export const ProfileTab = () => {
             >
               Modifier le mot de passe
             </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Newspaper className="w-5 h-5" />
+              E-mails de Wello Resto
+            </CardTitle>
+            <CardDescription>
+              Les e-mails liés à votre compte et à votre abonnement vous sont toujours envoyés.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-4 rounded-lg border border-border bg-muted/30">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">Conseils et actualités</p>
+                <p className="text-xs text-muted-foreground">
+                  {formData.accepts_marketing
+                    ? 'Vous recevez nos conseils et nos nouveautés par e-mail.'
+                    : 'Vous ne recevez pas nos conseils et nos nouveautés par e-mail.'}
+                </p>
+              </div>
+              <Switch
+                checked={!!formData.accepts_marketing}
+                disabled={isSaving}
+                onCheckedChange={(checked) => updateAcceptsMarketing(checked)}
+                className="flex-shrink-0"
+              />
+            </div>
           </CardContent>
         </Card>
 
