@@ -39,6 +39,8 @@ import {
 } from '@/services/customersService';
 import { Gift, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
 import { JourneyStepsEditor } from '@/components/customers/loyalty/JourneyStepsEditor';
+import { LoyaltyMessagesSettings } from '@/components/customers/loyalty/LoyaltyMessagesSettings';
+import { LoyaltyStatsPanel } from '@/components/customers/loyalty/LoyaltyStatsPanel';
 import {
   describeJourneyStep,
   journeyStepsFromProgram,
@@ -550,86 +552,101 @@ const LoyaltyPrograms = () => {
           </div>
         }
       >
-        <div className="space-y-4">
-          {loading ? (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {[1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-64 rounded-lg" />
-              ))}
-            </div>
-          ) : programs.length === 0 ? (
-            <Card>
-              <CardContent className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-                <Gift className="mb-4 h-12 w-12" />
-                <p>Aucun programme de fidelite</p>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {programs.map((program) => (
-                <Card key={program.id} className="flex h-full flex-col border border-border">
-                  <CardHeader className="space-y-3 pb-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <CardTitle className="text-base leading-snug">{program.name}</CardTitle>
-                        <p className="text-sm text-muted-foreground">{program.description}</p>
+        <Tabs defaultValue="programs" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="programs">Programmes</TabsTrigger>
+            <TabsTrigger value="messages">Messages</TabsTrigger>
+            <TabsTrigger value="stats">Statistiques</TabsTrigger>
+          </TabsList>
+          <TabsContent value="messages">
+            <LoyaltyMessagesSettings />
+          </TabsContent>
+          <TabsContent value="stats">
+            <LoyaltyStatsPanel />
+          </TabsContent>
+          <TabsContent value="programs">
+          <div className="space-y-4">
+            {loading ? (
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {[1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-64 rounded-lg" />
+                ))}
+              </div>
+            ) : programs.length === 0 ? (
+              <Card>
+                <CardContent className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                  <Gift className="mb-4 h-12 w-12" />
+                  <p>Aucun programme de fidelite</p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {programs.map((program) => (
+                  <Card key={program.id} className="flex h-full flex-col border border-border">
+                    <CardHeader className="space-y-3 pb-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-1">
+                          <CardTitle className="text-base leading-snug">{program.name}</CardTitle>
+                          <p className="text-sm text-muted-foreground">{program.description}</p>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
+                            program.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
+                          }`}
+                        >
+                          {program.is_active ? 'Actif' : 'Inactif'}
+                        </span>
                       </div>
-                      <span
-                        className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
-                          program.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
-                        }`}
-                      >
-                        {program.is_active ? 'Actif' : 'Inactif'}
-                      </span>
-                    </div>
-                  </CardHeader>
+                    </CardHeader>
 
-                  <CardContent className="flex flex-1 flex-col gap-4 pt-0">
-                    <div className="grid gap-3 rounded-lg bg-muted/40 p-3 sm:grid-cols-2">
-                      <div className="space-y-1">
-                        <p className="text-xs font-medium text-muted-foreground">Objectif</p>
-                        <p className="text-sm font-medium text-foreground">{formatTargetSummary(program)}</p>
-                        <p className="text-xs text-muted-foreground">{getTypeLabel(program.type)}</p>
+                    <CardContent className="flex flex-1 flex-col gap-4 pt-0">
+                      <div className="grid gap-3 rounded-lg bg-muted/40 p-3 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <p className="text-xs font-medium text-muted-foreground">Objectif</p>
+                          <p className="text-sm font-medium text-foreground">{formatTargetSummary(program)}</p>
+                          <p className="text-xs text-muted-foreground">{getTypeLabel(program.type)}</p>
+                        </div>
+
+                        <div className="space-y-1">
+                          <p className="text-xs font-medium text-muted-foreground">Recompense</p>
+                          <p className="text-sm font-medium text-foreground">{formatRewardSummary(program)}</p>
+                          <p className="text-xs text-muted-foreground">{getRewardTypeLabel(program.reward_type || '')}</p>
+                        </div>
                       </div>
 
-                      <div className="space-y-1">
-                        <p className="text-xs font-medium text-muted-foreground">Recompense</p>
-                        <p className="text-sm font-medium text-foreground">{formatRewardSummary(program)}</p>
-                        <p className="text-xs text-muted-foreground">{getRewardTypeLabel(program.reward_type || '')}</p>
-                      </div>
-                    </div>
+                      <div className="space-y-3">
+                        <div className="space-y-1">
+                          <p className="text-xs font-medium text-muted-foreground">Commandes concernees</p>
+                          <p className="text-sm text-foreground">{formatOrderTypes(program.target_order_types)}</p>
+                        </div>
 
-                    <div className="space-y-3">
-                      <div className="space-y-1">
-                        <p className="text-xs font-medium text-muted-foreground">Commandes concernees</p>
-                        <p className="text-sm text-foreground">{formatOrderTypes(program.target_order_types)}</p>
-                      </div>
+                        <div className="space-y-1">
+                          <p className="text-xs font-medium text-muted-foreground">Recompense utilisable sur</p>
+                          <p className="text-sm text-foreground">{formatOrderTypes(program.reward_order_types)}</p>
+                        </div>
 
-                      <div className="space-y-1">
-                        <p className="text-xs font-medium text-muted-foreground">Recompense utilisable sur</p>
-                        <p className="text-sm text-foreground">{formatOrderTypes(program.reward_order_types)}</p>
+                        {renderProductsSummary('Produits cibles', program.target_products)}
+                        {renderProductsSummary('Produits offerts', program.reward_products)}
                       </div>
 
-                      {renderProductsSummary('Produits cibles', program.target_products)}
-                      {renderProductsSummary('Produits offerts', program.reward_products)}
-                    </div>
-
-                    <div className="mt-auto flex items-center justify-end gap-2 pt-2">
-                      <Button variant="ghost" size="sm" onClick={() => handleOpenDialog(program)}>
-                        <Pencil className="mr-2 h-4 w-4" />
-                        Modifier
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => handleDeleteProgram(program.id)}>
-                        <Trash2 className="mr-2 h-4 w-4 text-destructive" />
-                        Supprimer
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
-        </div>
+                      <div className="mt-auto flex items-center justify-end gap-2 pt-2">
+                        <Button variant="ghost" size="sm" onClick={() => handleOpenDialog(program)}>
+                          <Pencil className="mr-2 h-4 w-4" />
+                          Modifier
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleDeleteProgram(program.id)}>
+                          <Trash2 className="mr-2 h-4 w-4 text-destructive" />
+                          Supprimer
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
+          </TabsContent>
+        </Tabs>
       </PageContainer>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
