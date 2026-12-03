@@ -1119,6 +1119,83 @@ export const updateHaccpTemperatureZone = async (
   );
 };
 
+// ---- Conservation des ingrédients (étiquettes DLC) ----
+
+export interface HaccpConservation {
+  conservation_days: number | null;
+  conservation_type: string;
+  storage_temp_min: number | null;
+  storage_temp_max: number | null;
+}
+
+export interface HaccpComponent extends HaccpConservation {
+  component_id: string;
+  name: string;
+  category: string;
+}
+
+interface HaccpComponentsResponse {
+  id: string;
+  data: {
+    status: string;
+    categories: { category: string; category_id: string; components: HaccpComponent[] }[];
+  };
+}
+
+let mockHaccpComponents: HaccpComponent[] = [
+  {
+    component_id: '1',
+    name: 'Saumon fumé',
+    category: 'Poissons',
+    conservation_days: 3,
+    conservation_type: 'froid',
+    storage_temp_min: 0,
+    storage_temp_max: 4,
+  },
+  {
+    component_id: '2',
+    name: 'Frites',
+    category: 'Surgelés',
+    conservation_days: null,
+    conservation_type: 'congele',
+    storage_temp_min: null,
+    storage_temp_max: -18,
+  },
+];
+
+export const getHaccpComponents = async (): Promise<HaccpComponent[]> => {
+  const endpoint = '/haccp/components';
+  logAPI('GET', endpoint);
+
+  return withMock(
+    () => mockHaccpComponents.map((component) => ({ ...component })),
+    async () => {
+      const response = await apiClient.get<HaccpComponentsResponse>(endpoint);
+      return response.data.categories.flatMap((category) => category.components);
+    }
+  );
+};
+
+/** Remplace les quatre informations de conservation ; null efface la valeur. */
+export const updateHaccpComponentConservation = async (
+  componentId: string,
+  payload: HaccpConservation
+): Promise<void> => {
+  const endpoint = `/haccp/components/${componentId}/conservation`;
+  logAPI('PUT', endpoint, payload);
+
+  return withMock(
+    () => {
+      mockHaccpComponents = mockHaccpComponents.map((component) =>
+        component.component_id === componentId ? { ...component, ...payload } : component
+      );
+    },
+    async () => {
+      await apiClient.put(endpoint, payload);
+    }
+  );
+};
+
 export const deleteHaccpTemperatureZone = async (zoneId: string): Promise<void> => {
   const endpoint = `/haccp/temperature-zones/${zoneId}`;
   logAPI('DELETE', endpoint);

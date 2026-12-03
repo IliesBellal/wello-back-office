@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { Component, ComponentCategory, UnitOfMeasure } from '@/types/menu';
+import { CONSERVATION_TYPE_OPTIONS } from '@/utils/conservation';
 import {
   Sheet,
   SheetContent,
@@ -58,13 +59,6 @@ interface IngredientDetailSheetProps {
   onSave: (componentId: string, data: Partial<Component>) => Promise<void>;
   onDelete?: (componentId: string) => Promise<void>;
 }
-
-const CONSERVATION_TYPE_OPTIONS = [
-  { value: 'froid', label: 'Réfrigéré' },
-  { value: 'congele', label: 'Congelé' },
-  { value: 'sec', label: 'Sec' },
-  { value: 'ambiant', label: 'Ambiant' },
-];
 
 const getUnitLabel = (unitId: string | number | undefined, units: UnitOfMeasure[]): string => {
   if (!unitId) return '—';

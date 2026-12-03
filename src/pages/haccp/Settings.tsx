@@ -7,6 +7,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { TemperatureInput } from '@/components/shared/TemperatureInput';
+import { DlcLabelsTable } from '@/components/haccp/DlcLabelsTable';
 import { parseTemperatureInput, temperatureToInput } from '@/utils/temperatureInputUtils';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -297,6 +298,7 @@ const HaccpSettingsPageContent = () => {
       { id: 'general', label: 'Général' },
       { id: 'temperature-zones', label: 'Zones températures' },
       { id: 'cleaning-zones', label: 'Zones nettoyage' },
+      { id: 'dlc-labels', label: 'Étiquettes DLC' },
     ],
     []
   );
@@ -1032,6 +1034,7 @@ const HaccpSettingsPageContent = () => {
   const renderContent = (tabId: string) => {
     if (tabId === 'general') return renderGeneralTab();
     if (tabId === 'temperature-zones') return renderTemperatureZonesTab();
+    if (tabId === 'dlc-labels') return <DlcLabelsTable />;
     return renderCleaningZonesTab();
   };
 
@@ -1039,7 +1042,7 @@ const HaccpSettingsPageContent = () => {
     <DashboardLayout>
       <PageContainer
         header={<h1 className="text-3xl font-bold">HACCP - Paramètres</h1>}
-        description="Gérez les paramètres généraux HACCP, les zones de températures et les zones/surfaces de nettoyage."
+        description="Gérez les paramètres généraux HACCP, les zones de températures, les zones/surfaces de nettoyage et les étiquettes DLC."
       >
         <TabSystem tabs={tabs} activeTab={activeTab} onTabChange={setActiveTab} renderContent={renderContent} />
 
