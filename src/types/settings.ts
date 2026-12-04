@@ -137,16 +137,14 @@ export interface DeliveryHour {
   hour_to: string; // "HH:MM"
 }
 
-// SMS envoyé au client quand le livreur part.
-export interface DeliverySmsPayload {
+// SMS envoyé au client quand le livreur part. Seul `enabled` est modifiable.
+export interface DeliverySmsSettings {
   enabled: boolean;
   template: string;
   sender_name: string;
-}
-
-export interface DeliverySmsSettings extends DeliverySmsPayload {
   premium: boolean; // livraison premium dans l'abonnement
   sms_available: boolean; // envoi de SMS ouvert pour l'établissement
+  sms_unit_price?: number; // prix d'un SMS, en centimes
 }
 
 export interface VacationPeriod {

@@ -1,46 +1,30 @@
 import { describe, expect, it } from 'vitest';
 
-import { deliverySmsError, previewText, templateToText, textToTemplate } from './deliverySms';
+import { PREVIEW_LINK, previewParts, smsBillingText, templateToText } from './deliverySms';
 
 const template = 'Commande #{order_id} en route : {tracking_url}';
-const text = 'Commande #[numéro de commande] en route : [lien de suivi]';
 
 describe('texte du SMS de livraison', () => {
-  it('traduit les marqueurs dans les deux sens', () => {
-    expect(templateToText(template)).toBe(text);
-    expect(textToTemplate(text)).toBe(template);
+  it('remplace les marqueurs par des mots simples', () => {
+    expect(templateToText(template)).toBe('Commande #[numéro de commande] en route : [lien de suivi]');
   });
 
-  it("montre un exemple de ce que reçoit le client", () => {
-    expect(previewText(text)).toBe('Commande #17 en route : https://scannorder.welloresto.fr/…');
+  it('donne le SMS tel que le client le voit', () => {
+    expect(previewParts(template)).toEqual([
+      { text: 'Commande #17 en route : ', isLink: false },
+      { text: PREVIEW_LINK, isLink: true },
+    ]);
   });
 });
 
-describe('deliverySmsError', () => {
-  const check = (overrides: Partial<Parameters<typeof deliverySmsError>[0]> = {}) =>
-    deliverySmsError({ enabled: true, text, senderName: 'Pizza 57', ...overrides });
-
-  it('accepte un réglage correct, expéditeur vide compris', () => {
-    expect(check()).toBeNull();
-    expect(check({ senderName: '' })).toBeNull();
+describe('smsBillingText', () => {
+  it('donne le prix et un exemple', () => {
+    expect(smsBillingText(7)).toBe(
+      'Chaque SMS envoyé est facturé 0,07 € à votre établissement. Pour 100 livraisons : 7,00 €.',
+    );
   });
 
-  it('demande le lien de suivi', () => {
-    expect(check({ text: 'Votre commande arrive' })).toContain('lien de suivi');
-  });
-
-  it('refuse un message trop long ou avec des accolades', () => {
-    expect(check({ text: text + 'a'.repeat(160) })).toContain('trop long');
-    expect(check({ text: `${text} {nom}` })).toContain('accolades');
-  });
-
-  it("vérifie le nom d'expéditeur", () => {
-    expect(check({ senderName: 'Pizzeria Roma' })).toContain('11 caractères');
-    expect(check({ senderName: 'Café' })).toContain('sans accent');
-    expect(check({ senderName: '57000' })).toContain('une lettre');
-  });
-
-  it("n'empêche jamais d'éteindre", () => {
-    expect(check({ enabled: false, text: '', senderName: "Chez l'Ami" })).toBeNull();
+  it('annonce la facturation même sans prix', () => {
+    expect(smsBillingText()).toContain('facturé');
   });
 });
