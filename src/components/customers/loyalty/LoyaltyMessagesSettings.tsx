@@ -86,7 +86,8 @@ export function LoyaltyMessagesSettings() {
         <CardTitle>Messages aux clients</CardTitle>
         <CardDescription>
           Envoyés seulement aux clients qui ont accepté de recevoir vos offres, du lundi au samedi de 9 h à 20 h. Chaque
-          message contient un lien pour ne plus en recevoir.
+          e-mail contient un lien pour ne plus en recevoir ; un client qui ne veut plus de SMS se retire depuis sa fiche
+          (accord pour les offres).
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -129,7 +130,7 @@ export function LoyaltyMessagesSettings() {
           <SettingRow
             id="loyalty-sms"
             title="Envoyer par SMS"
-            description="Plus lu qu'un e-mail, mais facturé à votre établissement (un ou deux SMS par message). Sans mobile, le client reçoit un e-mail."
+            description="Plus lu qu'un e-mail, mais facturé à votre établissement (un SMS par message, sans lien). Sans mobile, le client reçoit un e-mail."
             checked={form.sms_enabled}
             onCheckedChange={(v) => update({ sms_enabled: v })}
           />
