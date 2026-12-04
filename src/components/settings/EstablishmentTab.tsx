@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Store, ShoppingCart, Clock, Calendar, Utensils, Package, Truck, Lock, Sparkles, ImagePlus, Users, Smartphone, Monitor, MapPin, CreditCard } from "lucide-react";
+import { Store, ShoppingCart, Clock, Calendar, Utensils, Package, Truck, Lock, Sparkles, ImagePlus, Users, Smartphone, Monitor, MapPin, CreditCard, MessageSquare } from "lucide-react";
 import { useEstablishmentSettings, useVacationPeriods } from "@/hooks/useSettings";
 import { TabSystem } from "@/components/shared/TabSystem";
 import { SettingsSection } from "./SettingsSection";
@@ -19,6 +19,7 @@ import {
 } from "@/config/settingsConfig";
 import { DeliveryZoneSettings } from "./DeliveryZoneSettings";
 import { DeliveryHours } from "./DeliveryHours";
+import { DeliverySms } from "./DeliverySms";
 
 import { isValidPhoneNumber, parsePhoneNumber } from "react-phone-number-input";
 import { toast } from "@/hooks/use-toast";
@@ -730,6 +731,21 @@ export const EstablishmentTab = () => {
             </CardHeader>
             <CardContent>
               <DeliveryHours />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <MessageSquare className="h-5 w-5" />
+                SMS de livraison
+              </CardTitle>
+              <CardDescription>
+                Le message reçu par le client quand le livreur part.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <DeliverySms />
             </CardContent>
           </Card>
         </div>

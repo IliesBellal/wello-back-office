@@ -1,5 +1,5 @@
 import { apiClient, withMock, logAPI, WelloApiResponse } from "@/services/apiClient";
-import { UserProfile, EstablishmentSettings, HourOfOperation, HourOfOperationPayload, VacationPeriod, VacationPeriodPayload, DeliveryHour } from "@/types/settings";
+import { UserProfile, EstablishmentSettings, HourOfOperation, HourOfOperationPayload, VacationPeriod, VacationPeriodPayload, DeliveryHour, DeliverySmsPayload, DeliverySmsSettings } from "@/types/settings";
 
 const unwrapWelloData = <T>(response: WelloApiResponse<T> | T): T => {
   if (response && typeof response === "object" && "data" in response) {
@@ -104,6 +104,13 @@ const cloneSettings = (settings: EstablishmentSettings): EstablishmentSettings =
 
 let mockVacationPeriods: VacationPeriod[] = [];
 let mockDeliveryHours: DeliveryHour[] = [];
+let mockDeliverySms: DeliverySmsSettings = {
+  enabled: true,
+  template: "Votre commande #{order_id} est en cours de livraison. Suivez-la ici : {tracking_url}",
+  sender_name: "",
+  premium: true,
+  sms_available: true,
+};
 
 // ============= API Functions =============
 export const settingsService = {
@@ -274,6 +281,31 @@ export const settingsService = {
       async () => {
         const response = await apiClient.put<WelloApiResponse<{ delivery_hours: DeliveryHour[] }> | { delivery_hours: DeliveryHour[] }>('/pos/settings/delivery_hours', { delivery_hours: hours });
         return unwrapWelloData(response).delivery_hours ?? [];
+      }
+    );
+  },
+
+  async getDeliverySms(): Promise<DeliverySmsSettings> {
+    logAPI('GET', '/pos/settings/delivery_sms');
+    return withMock(
+      () => ({ ...mockDeliverySms }),
+      async () => {
+        const response = await apiClient.get<WelloApiResponse<DeliverySmsSettings> | DeliverySmsSettings>('/pos/settings/delivery_sms');
+        return unwrapWelloData(response);
+      }
+    );
+  },
+
+  async updateDeliverySms(payload: DeliverySmsPayload): Promise<DeliverySmsSettings> {
+    logAPI('PUT', '/pos/settings/delivery_sms', payload);
+    return withMock(
+      () => {
+        mockDeliverySms = { ...mockDeliverySms, ...payload };
+        return { ...mockDeliverySms };
+      },
+      async () => {
+        const response = await apiClient.put<WelloApiResponse<DeliverySmsSettings> | DeliverySmsSettings>('/pos/settings/delivery_sms', payload);
+        return unwrapWelloData(response);
       }
     );
   },
