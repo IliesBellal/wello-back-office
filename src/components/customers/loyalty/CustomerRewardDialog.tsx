@@ -17,9 +17,7 @@ import { useToast } from '@/hooks/use-toast';
 import {
   createCustomerReward,
   describeRewardError,
-  getProducts,
   type LoyaltyRewardType,
-  type LoyaltySelectionProduct,
 } from '@/services/customersService';
 import { ProductChecklist } from './ProductChecklist';
 
@@ -46,8 +44,6 @@ export function CustomerRewardDialog({ open, onOpenChange, customerId, customerN
   const [validityDays, setValidityDays] = useState(90);
   const [minOrder, setMinOrder] = useState(0);
   const [note, setNote] = useState('');
-  const [products, setProducts] = useState<LoyaltySelectionProduct[]>([]);
-  const [productsLoading, setProductsLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -58,14 +54,6 @@ export function CustomerRewardDialog({ open, onOpenChange, customerId, customerN
     setValidityDays(90);
     setMinOrder(0);
     setNote('');
-    if (products.length === 0) {
-      setProductsLoading(true);
-      getProducts()
-        .then(setProducts)
-        .catch(() => setProducts([]))
-        .finally(() => setProductsLoading(false));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const validationError = (): string | null => {
@@ -133,7 +121,7 @@ export function CustomerRewardDialog({ open, onOpenChange, customerId, customerN
             <div>
               <Label>Produits au choix (l'unité la moins chère est offerte)</Label>
               <div className="mt-1">
-                <ProductChecklist products={products} loading={productsLoading} selected={productIds} onChange={setProductIds} />
+                <ProductChecklist selected={productIds} onChange={setProductIds} />
               </div>
             </div>
           ) : (

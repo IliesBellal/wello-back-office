@@ -4,15 +4,13 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import type { LoyaltyRewardType, LoyaltySelectionProduct } from '@/services/customersService';
+import type { LoyaltyRewardType } from '@/services/customersService';
 import { ProductChecklist } from './ProductChecklist';
 import { MAX_JOURNEY_STEPS, newJourneyStep, type JourneyStepForm } from './journeySteps';
 
 interface JourneyStepsEditorProps {
   steps: JourneyStepForm[];
   onChange: (steps: JourneyStepForm[]) => void;
-  products: LoyaltySelectionProduct[];
-  productsLoading?: boolean;
 }
 
 /** « Produit offert », « −10 % », « −5 € » : la récompense d'une étape en quelques mots. */
@@ -24,7 +22,7 @@ const rewardSummary = (step: JourneyStepForm) =>
       : `−${step.reward_value || 0} €`;
 
 /** Éditeur des étapes d'un parcours de récompenses (ordre, récompense, validité). */
-export function JourneyStepsEditor({ steps, onChange, products, productsLoading }: JourneyStepsEditorProps) {
+export function JourneyStepsEditor({ steps, onChange }: JourneyStepsEditorProps) {
   // Étapes dépliées (par position). À l'ouverture, seules les étapes encore vides le sont.
   const [open, setOpen] = useState<number[]>(() => steps.flatMap((s, i) => (s.label.trim() ? [] : [i])));
   const toggle = (index: number) => setOpen((o) => (o.includes(index) ? o.filter((i) => i !== index) : [...o, index]));
@@ -193,8 +191,6 @@ export function JourneyStepsEditor({ steps, onChange, products, productsLoading 
               <Label>Produits au choix (l'unité la moins chère est offerte)</Label>
               <div className="mt-1">
                 <ProductChecklist
-                  products={products}
-                  loading={productsLoading}
                   selected={step.product_ids}
                   onChange={(ids) => update(index, { product_ids: ids })}
                 />

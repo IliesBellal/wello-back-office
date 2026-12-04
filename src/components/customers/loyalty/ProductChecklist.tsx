@@ -1,26 +1,46 @@
-import { useMemo, useState } from 'react';
-import { Checkbox } from '@/components/ui/checkbox';
+import { useEffect, useState } from 'react';
 import { Input } from '@/components/ui/input';
-import type { LoyaltySelectionProduct } from '@/services/customersService';
+import { CategorizedProductPicker } from '@/components/shared/CategorizedProductPicker';
+import { menuService } from '@/services/menuService';
+import type { Category } from '@/types/menu';
 
 interface ProductChecklistProps {
-  products: LoyaltySelectionProduct[];
   selected: string[];
   onChange: (selected: string[]) => void;
-  loading?: boolean;
   placeholder?: string;
 }
 
-/** Liste de produits à cocher, avec recherche (produits offerts d'une récompense). */
-export function ProductChecklist({ products, selected, onChange, loading, placeholder }: ProductChecklistProps) {
-  const [search, setSearch] = useState('');
-  const visible = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return term ? products.filter((p) => p.name.toLowerCase().includes(term)) : products;
-  }, [products, search]);
+// La carte est la même pour tous les sélecteurs ouverts pendant la session de
+// la page : une seule lecture.
+let categoriesRequest: Promise<Category[]> | null = null;
+const loadCategories = (): Promise<Category[]> => {
+  if (!categoriesRequest) {
+    categoriesRequest = menuService.getMenuData().catch((error) => {
+      categoriesRequest = null;
+      throw error;
+    });
+  }
+  return categoriesRequest;
+};
 
-  const toggle = (id: string) =>
-    onChange(selected.includes(id) ? selected.filter((v) => v !== id) : [...selected, id]);
+/**
+ * Produits d'une récompense, rangés par catégorie de la caisse avec leur image :
+ * une catégorie se coche d'un coup (CategorizedProductPicker), avec recherche.
+ */
+export function ProductChecklist({ selected, onChange, placeholder }: ProductChecklistProps) {
+  const [categories, setCategories] = useState<Category[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    loadCategories()
+      .then((data) => !cancelled && setCategories(data))
+      .catch(() => !cancelled && setFailed(true));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <div className="space-y-2">
@@ -29,22 +49,15 @@ export function ProductChecklist({ products, selected, onChange, loading, placeh
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
-      <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border border-border p-2">
-        {loading && <p className="text-sm text-muted-foreground">Chargement des produits...</p>}
-        {!loading && visible.length === 0 && <p className="text-sm text-muted-foreground">Aucun produit.</p>}
-        {!loading &&
-          visible.map((product) => (
-            <label key={product.id} className="flex cursor-pointer items-center gap-2 text-sm">
-              <Checkbox checked={selected.includes(product.id)} onCheckedChange={() => toggle(product.id)} />
-              <span>{product.name}</span>
-            </label>
-          ))}
+      <div className="max-h-72 overflow-y-auto pr-1">
+        {failed ? (
+          <p className="text-sm text-destructive py-4 text-center">Impossible de charger les produits.</p>
+        ) : categories === null ? (
+          <p className="text-sm text-muted-foreground py-4 text-center">Chargement des produits...</p>
+        ) : (
+          <CategorizedProductPicker categories={categories} selectedIds={selected} onChange={onChange} search={search} />
+        )}
       </div>
-      {selected.length > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {selected.length} produit{selected.length > 1 ? 's' : ''} sélectionné{selected.length > 1 ? 's' : ''}
-        </p>
-      )}
     </div>
   );
 }

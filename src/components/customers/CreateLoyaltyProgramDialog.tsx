@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -29,7 +29,8 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { createLoyaltyProgram, getProducts, type LoyaltyProgramMutationPayload } from "@/services/customersService";
+import { ProductChecklist } from "@/components/customers/loyalty/ProductChecklist";
+import { createLoyaltyProgram, type LoyaltyProgramMutationPayload } from "@/services/customersService";
 
 const formSchema = z.object({
   name: z.string().min(1, "Le nom est requis"),
@@ -58,7 +59,6 @@ const orderTypes = [
 ];
 
 const CreateLoyaltyProgramDialog = ({ open, onOpenChange, onSuccess }: CreateLoyaltyProgramDialogProps) => {
-  const [products, setProducts] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(false);
 
   const form = useForm<FormValues>({
@@ -78,21 +78,6 @@ const CreateLoyaltyProgramDialog = ({ open, onOpenChange, onSuccess }: CreateLoy
 
   const watchRewardType = form.watch("reward_type");
   const watchType = form.watch("type");
-
-  useEffect(() => {
-    if (open) {
-      loadProducts();
-    }
-  }, [open]);
-
-  const loadProducts = async () => {
-    try {
-      const data = await getProducts();
-      setProducts(data);
-    } catch (error) {
-      console.error("Error loading products:", error);
-    }
-  };
 
   const onSubmit = async (values: FormValues) => {
     setLoading(true);
@@ -250,22 +235,7 @@ const CreateLoyaltyProgramDialog = ({ open, onOpenChange, onSuccess }: CreateLoy
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Produits cibles</FormLabel>
-                    <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto border rounded-md p-2">
-                      {products.map(product => (
-                        <div key={product.id} className="flex items-center gap-2">
-                          <Checkbox
-                            id={`target-${product.id}`}
-                            checked={field.value?.includes(product.id)}
-                            onCheckedChange={() => {
-                              field.onChange(toggleArrayValue(field.value || [], product.id));
-                            }}
-                          />
-                          <Label htmlFor={`target-${product.id}`} className="cursor-pointer text-sm">
-                            {product.name}
-                          </Label>
-                        </div>
-                      ))}
-                    </div>
+                    <ProductChecklist selected={field.value || []} onChange={field.onChange} />
                     <FormMessage />
                   </FormItem>
                 )}
@@ -324,22 +294,7 @@ const CreateLoyaltyProgramDialog = ({ open, onOpenChange, onSuccess }: CreateLoy
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Produits offerts</FormLabel>
-                    <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto border rounded-md p-2">
-                      {products.map(product => (
-                        <div key={product.id} className="flex items-center gap-2">
-                          <Checkbox
-                            id={`reward-${product.id}`}
-                            checked={field.value?.includes(product.id)}
-                            onCheckedChange={() => {
-                              field.onChange(toggleArrayValue(field.value || [], product.id));
-                            }}
-                          />
-                          <Label htmlFor={`reward-${product.id}`} className="cursor-pointer text-sm">
-                            {product.name}
-                          </Label>
-                        </div>
-                      ))}
-                    </div>
+                    <ProductChecklist selected={field.value || []} onChange={field.onChange} />
                     <FormMessage />
                   </FormItem>
                 )}

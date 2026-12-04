@@ -14,7 +14,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   Select,
   SelectContent,
@@ -30,14 +29,13 @@ import { useToast } from '@/hooks/use-toast';
 import {
   createLoyaltyProgram,
   deleteLoyaltyProgram,
-  getProducts,
   getLoyaltyPrograms,
   type LoyaltyProgram,
   type LoyaltyProgramMutationPayload,
-  type LoyaltySelectionProduct,
   updateLoyaltyProgram,
 } from '@/services/customersService';
 import { Gift, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ProductChecklist } from '@/components/customers/loyalty/ProductChecklist';
 import { JourneyStepsEditor } from '@/components/customers/loyalty/JourneyStepsEditor';
 import { LoyaltyMessagesSettings } from '@/components/customers/loyalty/LoyaltyMessagesSettings';
 import { LoyaltyStatsPanel } from '@/components/customers/loyalty/LoyaltyStatsPanel';
@@ -100,10 +98,6 @@ const LoyaltyPrograms = () => {
   const [programToDelete, setProgramToDelete] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [products, setProducts] = useState<LoyaltySelectionProduct[]>([]);
-  const [productsLoading, setProductsLoading] = useState(false);
-  const [targetProductSearch, setTargetProductSearch] = useState('');
-  const [rewardProductSearch, setRewardProductSearch] = useState('');
   const [formData, setFormData] = useState<ProgramFormData>(INITIAL_FORM_DATA);
   const { toast } = useToast();
 
@@ -126,90 +120,16 @@ const LoyaltyPrograms = () => {
   const resetForm = () => {
     setFormData(INITIAL_FORM_DATA);
     setEditingId(null);
-    setTargetProductSearch('');
-    setRewardProductSearch('');
   };
-
-  const loadProducts = useCallback(async () => {
-    if (products.length > 0) {
-      return;
-    }
-
-    setProductsLoading(true);
-    try {
-      const data = await getProducts();
-      setProducts(data);
-    } catch (error) {
-      toast({
-        title: 'Erreur',
-        description: 'Impossible de charger les produits',
-        variant: 'destructive',
-      });
-    } finally {
-      setProductsLoading(false);
-    }
-  }, [products.length, toast]);
 
   useEffect(() => {
     loadPrograms();
   }, [loadPrograms]);
 
-  useEffect(() => {
-    if (isDialogOpen) {
-      loadProducts();
-    }
-  }, [isDialogOpen, loadProducts]);
-
   const toggleStringValue = (values: string[], value: string) =>
     values.includes(value) ? values.filter((entry) => entry !== value) : [...values, value];
 
-  const renderProductSelectionList = (
-    selectedIds: string[],
-    onToggle: (productId: string) => void,
-    searchTerm: string
-  ) => {
-    if (productsLoading) {
-      return <p className="text-sm text-muted-foreground">Chargement des produits...</p>;
-    }
-
-    if (products.length === 0) {
-      return <p className="text-sm text-muted-foreground py-8 text-center">Aucun produit disponible</p>;
-    }
-
-    const filteredProducts = products.filter((product) =>
-      product.name.toLowerCase().includes(searchTerm.trim().toLowerCase())
-    );
-
-    if (filteredProducts.length === 0) {
-      return <p className="text-sm text-muted-foreground py-8 text-center">Aucun resultat pour votre recherche</p>;
-    }
-
-    return (
-      <div className="border border-border rounded-lg p-2 space-y-1">
-        {filteredProducts.map((product) => {
-          const isSelected = selectedIds.includes(product.id);
-
-          return (
-            <div
-              key={product.id}
-              className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors border-b border-border last:border-b-0"
-            >
-              <Avatar className="h-8 w-8 flex-shrink-0">
-                <AvatarImage src={product.image_url} alt={product.name} />
-                <AvatarFallback style={{ backgroundColor: product.bg_color || '#e5e7eb' }} />
-              </Avatar>
-              <span className="text-sm font-medium flex-1 truncate">{product.name}</span>
-              <Switch checked={isSelected} onCheckedChange={() => onToggle(product.id)} />
-            </div>
-          );
-        })}
-      </div>
-    );
-  };
-
   const handleOpenDialog = (program?: LoyaltyProgram) => {
-    setTargetProductSearch('');
-    setRewardProductSearch('');
 
     if (program) {
       setFormData({
@@ -771,22 +691,11 @@ const LoyaltyPrograms = () => {
               {formData.type === 'product_count' && (
                 <div className="space-y-2">
                   <Label>Produits cibles</Label>
-                  <Input
+                  <ProductChecklist
                     placeholder="Rechercher un produit cible..."
-                    value={targetProductSearch}
-                    onChange={(e) => setTargetProductSearch(e.target.value)}
+                    selected={formData.target_product_ids}
+                    onChange={(ids) => setFormData({ ...formData, target_product_ids: ids })}
                   />
-                  <div className="max-h-56 overflow-y-auto pr-1">
-                    {renderProductSelectionList(
-                      formData.target_product_ids,
-                      (productId) =>
-                        setFormData({
-                          ...formData,
-                          target_product_ids: toggleStringValue(formData.target_product_ids, productId),
-                        }),
-                      targetProductSearch
-                    )}
-                  </div>
                 </div>
               )}
 
@@ -816,8 +725,6 @@ const LoyaltyPrograms = () => {
                 <JourneyStepsEditor
                   steps={formData.journey_steps}
                   onChange={(steps) => setFormData({ ...formData, journey_steps: steps })}
-                  products={products}
-                  productsLoading={productsLoading}
                 />
               ) : (
               <>
@@ -841,22 +748,11 @@ const LoyaltyPrograms = () => {
               {formData.reward_type === 'free_product' && (
                 <div className="space-y-2">
                   <Label>Produits eligibles</Label>
-                  <Input
+                  <ProductChecklist
                     placeholder="Rechercher un produit eligible..."
-                    value={rewardProductSearch}
-                    onChange={(e) => setRewardProductSearch(e.target.value)}
+                    selected={formData.reward_product_ids}
+                    onChange={(ids) => setFormData({ ...formData, reward_product_ids: ids })}
                   />
-                  <div className="max-h-56 overflow-y-auto pr-1">
-                    {renderProductSelectionList(
-                      formData.reward_product_ids,
-                      (productId) =>
-                        setFormData({
-                          ...formData,
-                          reward_product_ids: toggleStringValue(formData.reward_product_ids, productId),
-                        }),
-                      rewardProductSearch
-                    )}
-                  </div>
                 </div>
               )}
 
