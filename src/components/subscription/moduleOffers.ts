@@ -37,7 +37,7 @@ export const MODULE_OFFERS: Record<string, ModuleOffer> = {
   },
   delivery: {
     name: "Suivi de livraison",
-    description: "Dispatch sur tablette, position des livreurs en direct, suivi envoyé au client par SMS.",
+    description: "Dispatch sur tablette, position des livreurs en direct, suivi envoyé au client par SMS (SMS facturés en plus).",
     publicPrice: "39 €",
   },
 };

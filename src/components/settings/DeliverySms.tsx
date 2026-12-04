@@ -1,27 +1,28 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Lock } from "lucide-react";
+import { Coins, Lock } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
-import {
-  MAX_SENDER_LENGTH,
-  ORDER_NUMBER_LABEL,
-  TRACKING_LINK_LABEL,
-  deliverySmsError,
-  previewText,
-  templateToText,
-  textToTemplate,
-} from "@/lib/deliverySms";
+import { previewParts, smsBillingText, templateToText } from "@/lib/deliverySms";
 import { settingsService } from "@/services/settingsService";
 import { DeliverySmsSettings } from "@/types/settings";
+import { SmsPreview } from "./SmsPreview";
 
 // SMS envoyé au client quand le livreur part (GET/PUT /pos/settings/delivery_sms,
-// docs/sms-livraison.md). Sans la livraison premium : champs visibles, bloqués.
+// docs/sms-livraison.md). Seul l'envoi se règle ici ; le texte et l'expéditeur
+// sont affichés. Sans la livraison premium : visible, bloqué.
 
 export const DeliverySms = () => {
   const [settings, setSettings] = useState<DeliverySmsSettings | null>(null);
@@ -47,41 +48,32 @@ export const DeliverySms = () => {
 export const DeliverySmsForm = ({ initial }: { initial: DeliverySmsSettings }) => {
   const navigate = useNavigate();
   const { canManageSettings } = usePermissions();
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const [enabled, setEnabled] = useState(initial.enabled);
-  const [text, setText] = useState(() => templateToText(initial.template));
-  const [senderName, setSenderName] = useState(initial.sender_name);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const locked = !initial.premium || !initial.sms_available || !canManageSettings;
-  const isDisabled = locked || isSaving;
-  const error = locked ? null : deliverySmsError({ enabled, text, senderName });
 
-  const insert = (label: string) => {
-    const area = textareaRef.current;
-    const start = area?.selectionStart ?? text.length;
-    const end = area?.selectionEnd ?? text.length;
-    setText(text.slice(0, start) + label + text.slice(end));
-    area?.focus();
-  };
-
-  const handleSave = async () => {
+  const save = async (next: boolean) => {
     setIsSaving(true);
     try {
-      const saved = await settingsService.updateDeliverySms({
-        enabled,
-        template: textToTemplate(text.trim()),
-        sender_name: senderName.trim(),
-      });
+      const saved = await settingsService.setDeliverySmsEnabled(next);
       setEnabled(saved.enabled);
-      setText(templateToText(saved.template));
-      setSenderName(saved.sender_name);
-      toast({ title: "SMS de livraison enregistré" });
+      toast({ title: saved.enabled ? "SMS de livraison activé" : "SMS de livraison désactivé" });
     } catch {
-      toast({ title: "Erreur", description: "Le SMS de livraison n'a pas pu être enregistré.", variant: "destructive" });
+      toast({ title: "Erreur", description: "Le changement n'a pas pu être enregistré.", variant: "destructive" });
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  // Activer engage des frais : on fait confirmer le prix. Désactiver est immédiat.
+  const handleToggle = (next: boolean) => {
+    if (next) {
+      setConfirmOpen(true);
+    } else {
+      void save(false);
     }
   };
 
@@ -116,59 +108,56 @@ export const DeliverySmsForm = ({ initial }: { initial: DeliverySmsSettings }) =
         <div>
           <p className="font-medium text-sm">Prévenir le client par SMS</p>
           <p className="text-sm text-muted-foreground mt-1">
-            Le client reçoit ce SMS quand le livreur part, avec un lien pour suivre sa commande. Chaque SMS est facturé.
+            Le client reçoit ce SMS quand le livreur part, avec un lien pour suivre sa commande.
           </p>
         </div>
         <Switch
           aria-label="Prévenir le client par SMS"
           checked={initial.premium && enabled}
-          disabled={isDisabled}
-          onCheckedChange={setEnabled}
+          disabled={locked || isSaving}
+          onCheckedChange={handleToggle}
         />
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="delivery-sms-text">Message</Label>
-        <Textarea
-          id="delivery-sms-text"
-          ref={textareaRef}
-          rows={3}
-          value={text}
-          disabled={isDisabled}
-          onChange={(e) => setText(e.target.value)}
-        />
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" size="sm" disabled={isDisabled} onClick={() => insert(TRACKING_LINK_LABEL)}>
-            Ajouter le lien de suivi
-          </Button>
-          <Button type="button" variant="outline" size="sm" disabled={isDisabled} onClick={() => insert(ORDER_NUMBER_LABEL)}>
-            Ajouter le numéro de commande
-          </Button>
+      <div className="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+        <Coins className="mt-0.5 h-4 w-4 shrink-0" />
+        <div>
+          <p className="text-sm font-medium">SMS facturés en plus de l'abonnement</p>
+          <p className="mt-1 text-sm">{smsBillingText(initial.sms_unit_price)}</p>
         </div>
-        <p className="text-sm text-muted-foreground">Exemple : {previewText(text)}</p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="delivery-sms-sender">Nom d'expéditeur</Label>
-        <Input
-          id="delivery-sms-sender"
-          className="sm:max-w-xs"
-          maxLength={MAX_SENDER_LENGTH}
-          placeholder="Wello Resto"
-          value={senderName}
-          disabled={isDisabled}
-          onChange={(e) => setSenderName(e.target.value)}
-        />
-        <p className="text-sm text-muted-foreground">
-          11 caractères maximum, sans accent. Aussi utilisé pour vos SMS de fidélité et vos relances d'ardoise.
-        </p>
+      <div className="grid gap-6 rounded-lg border p-4 md:grid-cols-2">
+        <div className="space-y-5">
+          <div>
+            <p className="font-medium text-sm">Message</p>
+            <p className="mt-2 whitespace-pre-wrap rounded-md bg-muted p-3 text-sm">{templateToText(initial.template)}</p>
+          </div>
+          <div>
+            <p className="font-medium text-sm">Nom de l'expéditeur</p>
+            <p className="mt-2 rounded-md bg-muted p-3 text-sm">{initial.sender_name}</p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Pour changer le nom de l'expéditeur, contactez le support Wello Resto.
+            </p>
+          </div>
+        </div>
+        <SmsPreview senderName={initial.sender_name} parts={previewParts(initial.template)} />
       </div>
 
-      {error && <p className="text-sm text-destructive">{error}</p>}
-
-      <Button className="w-full sm:w-auto" onClick={handleSave} disabled={isDisabled || error !== null}>
-        {isSaving ? "Enregistrement..." : "Enregistrer le SMS de livraison"}
-      </Button>
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Activer le SMS de livraison ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Un SMS partira à chaque départ du livreur vers un client. {smsBillingText(initial.sms_unit_price)}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { void save(true); }}>Activer</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

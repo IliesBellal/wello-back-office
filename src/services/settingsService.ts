@@ -1,5 +1,5 @@
 import { apiClient, withMock, logAPI, WelloApiResponse } from "@/services/apiClient";
-import { UserProfile, EstablishmentSettings, HourOfOperation, HourOfOperationPayload, VacationPeriod, VacationPeriodPayload, DeliveryHour, DeliverySmsPayload, DeliverySmsSettings } from "@/types/settings";
+import { UserProfile, EstablishmentSettings, HourOfOperation, HourOfOperationPayload, VacationPeriod, VacationPeriodPayload, DeliveryHour, DeliverySmsSettings } from "@/types/settings";
 
 const unwrapWelloData = <T>(response: WelloApiResponse<T> | T): T => {
   if (response && typeof response === "object" && "data" in response) {
@@ -107,11 +107,12 @@ const cloneSettings = (settings: EstablishmentSettings): EstablishmentSettings =
 let mockVacationPeriods: VacationPeriod[] = [];
 let mockDeliveryHours: DeliveryHour[] = [];
 let mockDeliverySms: DeliverySmsSettings = {
-  enabled: true,
+  enabled: false,
   template: "Votre commande #{order_id} est en cours de livraison. Suivez-la ici : {tracking_url}",
-  sender_name: "",
+  sender_name: "Wello Resto",
   premium: true,
   sms_available: true,
+  sms_unit_price: 7,
 };
 
 // ============= API Functions =============
@@ -298,15 +299,15 @@ export const settingsService = {
     );
   },
 
-  async updateDeliverySms(payload: DeliverySmsPayload): Promise<DeliverySmsSettings> {
-    logAPI('PUT', '/pos/settings/delivery_sms', payload);
+  async setDeliverySmsEnabled(enabled: boolean): Promise<DeliverySmsSettings> {
+    logAPI('PUT', '/pos/settings/delivery_sms', { enabled });
     return withMock(
       () => {
-        mockDeliverySms = { ...mockDeliverySms, ...payload };
+        mockDeliverySms = { ...mockDeliverySms, enabled };
         return { ...mockDeliverySms };
       },
       async () => {
-        const response = await apiClient.put<WelloApiResponse<DeliverySmsSettings> | DeliverySmsSettings>('/pos/settings/delivery_sms', payload);
+        const response = await apiClient.put<WelloApiResponse<DeliverySmsSettings> | DeliverySmsSettings>('/pos/settings/delivery_sms', { enabled });
         return unwrapWelloData(response);
       }
     );

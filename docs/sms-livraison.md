@@ -4,13 +4,20 @@ Carte « SMS de livraison », Établissement › Livraison
 (`src/components/settings/DeliverySms.tsx`). Règles d'envoi et API :
 `ib-welloresto-api/docs/sms-livraison.md`.
 
-- Réglages : envoi oui/non, message, nom d'expéditeur. Enregistrement propre à
-  la carte (`GET/PUT /pos/settings/delivery_sms`).
-- Le message montre « [lien de suivi] » et « [numéro de commande] » ; ils sont
-  traduits en `{tracking_url}` et `{order_id}` à l'enregistrement
-  (`src/lib/deliverySms.ts`, mêmes contrôles que l'API).
-- Sans la livraison premium : champs visibles, bloqués, avec un bouton vers
-  `/settings/subscription` (demande d'Ilies). Le bouton n'apparaît que pour qui
-  a `settings.manage`, sinon la page d'abonnement lui est fermée.
-- Envoi de SMS désactivé pour l'établissement (`sms_available` faux) : champs
-  bloqués et renvoi vers le support.
+- **Un seul réglage** (décision d'Ilies) : envoyer ou non le SMS. Il est
+  enregistré dès qu'on touche l'interrupteur (`PUT /pos/settings/delivery_sms`,
+  `{ enabled }`).
+- **Message et expéditeur en lecture seule.** Pour changer l'expéditeur : support.
+  Les marqueurs `{tracking_url}` et `{order_id}` s'affichent en mots simples.
+- **Aperçu façon iPhone** (`SmsPreview.tsx`) à droite du message, en dessous sur
+  téléphone : nom de l'expéditeur et bulle du SMS avec un exemple.
+- **Facturation** (décision d'Ilies) : éteint par défaut, prix d'un SMS affiché
+  (`sms_unit_price`, centimes), confirmation avec ce prix à l'activation. La page
+  d'abonnement dit aussi que les SMS sont en plus.
+- **Sans la livraison premium** : visible, bloqué, avec un bouton vers
+  `/settings/subscription` pour qui a `settings.manage`.
+- **SMS désactivés pour l'établissement** (`sms_available` faux) : bloqué, renvoi
+  vers le support.
+
+L'API doit être déployée avant cette version : l'ancienne API refuse l'activation
+sans le texte du message.
