@@ -259,9 +259,17 @@ function PromotionFormDialog({
   const set = <K extends keyof typeof form>(key: K, value: typeof form[K]) =>
     setForm(prev => ({ ...prev, [key]: value }));
 
+  // Prix individuel : chaque produit coché doit avoir un prix saisi (0 € =
+  // offert). Un champ vide n'est pas 0 € : l'API ne remiserait pas le produit.
+  const missingProductPrices =
+    form.discount_unit === 'NEWPRICE'
+      ? (form.product_ids ?? []).filter(id => form.product_prices?.[id] == null).length
+      : 0;
+
   const isValid =
     form.name.trim().length > 0 &&
     form.value > 0 &&
+    missingProductPrices === 0 &&
     (form.time_slots ?? []).every(isValidTimeSlot);
 
   const handleSubmit = async () => {
@@ -681,32 +689,41 @@ function PromotionFormDialog({
   // Sélection catégorie par catégorie (CategorizedProductPicker) ; un prix est
   // saisi par produit coché pour l'unité NEWPRICE.
   const handleProductIdsChange = (ids: string[]) => {
+    // Un produit nouvellement coché n'a pas de prix (champ vide) : 0 € doit
+    // être saisi, jamais déduit d'un champ vide.
     const prices: Record<string, number> = {};
     ids.forEach(id => {
-      prices[id] = form.product_prices?.[id] ?? 0;
+      const price = form.product_prices?.[id];
+      if (price != null) prices[id] = price;
     });
     setForm(prev => ({ ...prev, product_ids: ids, product_prices: prices }));
   };
 
   const renderPriceInput = ({ id, selected }: { id: string; selected: boolean }) => {
     if (!selected || form.discount_unit !== 'NEWPRICE') return null;
-    const priceInCents = form.product_prices?.[id] ?? 0;
+    const priceInCents = form.product_prices?.[id];
     return (
       <div className="w-24">
         <Input
           id={`price-${id}`}
           type="text"
           inputMode="decimal"
-          value={priceDisplayValues[id] ?? priceToDisplayValue(priceInCents)}
+          value={priceDisplayValues[id] ?? (priceInCents == null ? '' : priceToDisplayValue(priceInCents))}
           onChange={(e) => {
-            setPriceDisplayValues(prev => ({ ...prev, [id]: e.target.value }));
-            set('product_prices', { ...(form.product_prices ?? {}), [id]: parsePriceInput(e.target.value) });
+            const text = e.target.value;
+            setPriceDisplayValues(prev => ({ ...prev, [id]: text }));
+            const prices = { ...(form.product_prices ?? {}) };
+            if (text.trim() === '') delete prices[id];
+            else prices[id] = parsePriceInput(text);
+            set('product_prices', prices);
           }}
           onBlur={(e) => {
-            const formatted = priceToDisplayValue(parsePriceInput(e.target.value));
+            const text = e.target.value;
+            const formatted = text.trim() === '' ? '' : priceToDisplayValue(parsePriceInput(text));
             setPriceDisplayValues(prev => ({ ...prev, [id]: formatted }));
           }}
-          placeholder="0,00"
+          placeholder="Prix"
+          aria-invalid={priceInCents == null}
           className="h-8 text-xs font-mono"
         />
       </div>
@@ -722,13 +739,20 @@ function PromotionFormDialog({
           ))}
         </div>
       ) : (
-        <CategorizedProductPicker
-          categories={productCategories}
-          selectedIds={form.product_ids ?? []}
-          onChange={handleProductIdsChange}
-          search={productSearch}
-          renderItemExtra={renderPriceInput}
-        />
+        <>
+          {missingProductPrices > 0 && (
+            <p className="mb-2 text-xs text-destructive">
+              Saisissez un prix pour chaque produit coché (0,00 pour l'offrir).
+            </p>
+          )}
+          <CategorizedProductPicker
+            categories={productCategories}
+            selectedIds={form.product_ids ?? []}
+            onChange={handleProductIdsChange}
+            search={productSearch}
+            renderItemExtra={renderPriceInput}
+          />
+        </>
       )}
     </>
   );

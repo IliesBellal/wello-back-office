@@ -164,7 +164,7 @@ function mapDiscountResponseToPromotion(discount: DiscountResponse): Promotion {
  * Transform internal Promotion type to API payload format (Go struct CreateDiscountRequest)
  * Maps field names and converts types as needed
  */
-function transformPromotionForAPI(promo: Omit<Promotion, 'id'> | Partial<Omit<Promotion, 'id'>>) {
+export function transformPromotionForAPI(promo: Omit<Promotion, 'id'> | Partial<Omit<Promotion, 'id'>>) {
   const payload: Record<string, unknown> = {};
 
   // Map simple fields with camelCase
@@ -224,7 +224,10 @@ function transformPromotionForAPI(promo: Omit<Promotion, 'id'> | Partial<Omit<Pr
       const newPrice = promo.product_prices?.[productId];
       return {
         product_id: productId,
-        new_price: newPrice ? Math.round(newPrice) : null, // Convert to int64 (cents)
+        // 0 € (produit offert) est un prix : seul un prix non saisi part à
+        // null. `newPrice ? … : null` envoyait null pour 0, et l'API ne
+        // remisait alors jamais le produit (aucun prix saisi pour NEWPRICE).
+        new_price: newPrice != null ? Math.round(newPrice) : null, // cents
       };
     });
   }
