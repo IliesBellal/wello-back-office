@@ -16,7 +16,8 @@ const mockUserProfile: UserProfile = {
   phone: "+33612345678",
   birth_date: "1990-05-17",
   avatar: "https://i.pravatar.cc/150?u=a042581f4e29026024d",
-  mfa_type: ''
+  mfa_type: '',
+  accepts_marketing: false
 };
 
 let mockEstablishmentSettings: EstablishmentSettings = {
@@ -31,7 +32,8 @@ let mockEstablishmentSettings: EstablishmentSettings = {
     primary_color: "#00b894",
     text_color: "#ffffff",
     is_open: true,
-    logo_url: ""
+    logo_url: "",
+    establishment_type: "brasserie"
   },
   timings: {
     wait_time_min: 15,

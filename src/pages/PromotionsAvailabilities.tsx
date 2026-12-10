@@ -46,6 +46,7 @@ import { formatCalendarDate } from '@/utils/apiDate';
 import { isValidTimeSlot, TIME_SLOT_ERROR } from '@/utils/timeSlots';
 import { Plus, Pencil, Trash2, Tag, Clock, Percent, Euro, CalendarDays, X, Search, UtensilsCrossed, Info, AlertTriangle, MoreVertical, ListOrdered } from 'lucide-react';
 import { PromotionOrderDialog } from '@/components/promotions/PromotionOrderDialog';
+import { Link } from 'react-router-dom';
 import { useState as useStateBase } from 'react';
 import { promotionsService, sortByApplicationOrder } from '@/services/promotionsService';
 import { menuService } from '@/services/menuService';
@@ -899,6 +900,19 @@ function PromotionsTab() {
           <strong> Disponibilités</strong>.
         </p>
       </ToolExplainer>
+
+      {/* Cycles de récompenses (« la prochaine fois, entrée offerte ») : ils
+          récompensent un client identifié d'une commande à l'autre, ils vivent
+          donc avec les programmes de fidélité (Clients › Fidélité). */}
+      <div className="flex flex-col gap-2 rounded-md border border-border bg-muted/40 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+        <p>
+          <strong>Récompenser les clients d'une commande à l'autre</strong> (« la prochaine fois, entrée offerte », puis
+          dessert…) : créez un <strong>parcours de récompenses</strong> dans la fidélité.
+        </p>
+        <Link to="/customers/loyalty-programs" className="shrink-0 font-medium text-primary hover:underline">
+          Ouvrir la fidélité
+        </Link>
+      </div>
 
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">

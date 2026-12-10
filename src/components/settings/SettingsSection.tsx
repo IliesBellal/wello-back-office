@@ -61,6 +61,9 @@ export const SettingsSection = ({ fields, values, onChange, defaultPhoneCountry,
                   ))}
                 </SelectContent>
               </Select>
+              {field.description && (
+                <p className="text-xs text-muted-foreground mt-1">{field.description}</p>
+              )}
             </div>
           ) : field.type === 'tel' ? (
             <div>

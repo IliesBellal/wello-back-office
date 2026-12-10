@@ -14,7 +14,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   Select,
   SelectContent,
@@ -30,21 +29,34 @@ import { useToast } from '@/hooks/use-toast';
 import {
   createLoyaltyProgram,
   deleteLoyaltyProgram,
-  getProducts,
   getLoyaltyPrograms,
   type LoyaltyProgram,
   type LoyaltyProgramMutationPayload,
-  type LoyaltySelectionProduct,
   updateLoyaltyProgram,
 } from '@/services/customersService';
 import { Gift, Loader2, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ProductChecklist } from '@/components/customers/loyalty/ProductChecklist';
+import { JourneyStepsEditor } from '@/components/customers/loyalty/JourneyStepsEditor';
+import { LoyaltyMessagesSettings } from '@/components/customers/loyalty/LoyaltyMessagesSettings';
+import { LoyaltyStatsPanel } from '@/components/customers/loyalty/LoyaltyStatsPanel';
+import {
+  describeJourneyStep,
+  journeyStepsFromProgram,
+  journeyStepsToPayload,
+  newJourneyStep,
+  validateJourneySteps,
+  type JourneyStepForm,
+} from '@/components/customers/loyalty/journeySteps';
 
 interface ProgramFormData {
   name: string;
   description: string;
   available: boolean;
-  type: 'orders_count' | 'total_spent' | 'product_count';
+  type: 'orders_count' | 'total_spent' | 'product_count' | 'journey';
   target_value: number;
+  /** Parcours : fin (recommencer ou s'arrêter) et étapes. */
+  journey_end: 'loop' | 'stop';
+  journey_steps: JourneyStepForm[];
   target_order_types: string[];
   target_product_ids: string[];
   reward_type: 'fixed_discount' | 'percent_discount' | 'free_product';
@@ -66,6 +78,8 @@ const INITIAL_FORM_DATA: ProgramFormData = {
   available: true,
   type: 'orders_count',
   target_value: 10,
+  journey_end: 'loop',
+  journey_steps: [],
   target_order_types: ['IN', 'TAKE_AWAY', 'DELIVERY'],
   target_product_ids: [],
   reward_type: 'fixed_discount',
@@ -84,10 +98,6 @@ const LoyaltyPrograms = () => {
   const [programToDelete, setProgramToDelete] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [products, setProducts] = useState<LoyaltySelectionProduct[]>([]);
-  const [productsLoading, setProductsLoading] = useState(false);
-  const [targetProductSearch, setTargetProductSearch] = useState('');
-  const [rewardProductSearch, setRewardProductSearch] = useState('');
   const [formData, setFormData] = useState<ProgramFormData>(INITIAL_FORM_DATA);
   const { toast } = useToast();
 
@@ -110,90 +120,16 @@ const LoyaltyPrograms = () => {
   const resetForm = () => {
     setFormData(INITIAL_FORM_DATA);
     setEditingId(null);
-    setTargetProductSearch('');
-    setRewardProductSearch('');
   };
-
-  const loadProducts = useCallback(async () => {
-    if (products.length > 0) {
-      return;
-    }
-
-    setProductsLoading(true);
-    try {
-      const data = await getProducts();
-      setProducts(data);
-    } catch (error) {
-      toast({
-        title: 'Erreur',
-        description: 'Impossible de charger les produits',
-        variant: 'destructive',
-      });
-    } finally {
-      setProductsLoading(false);
-    }
-  }, [products.length, toast]);
 
   useEffect(() => {
     loadPrograms();
   }, [loadPrograms]);
 
-  useEffect(() => {
-    if (isDialogOpen) {
-      loadProducts();
-    }
-  }, [isDialogOpen, loadProducts]);
-
   const toggleStringValue = (values: string[], value: string) =>
     values.includes(value) ? values.filter((entry) => entry !== value) : [...values, value];
 
-  const renderProductSelectionList = (
-    selectedIds: string[],
-    onToggle: (productId: string) => void,
-    searchTerm: string
-  ) => {
-    if (productsLoading) {
-      return <p className="text-sm text-muted-foreground">Chargement des produits...</p>;
-    }
-
-    if (products.length === 0) {
-      return <p className="text-sm text-muted-foreground py-8 text-center">Aucun produit disponible</p>;
-    }
-
-    const filteredProducts = products.filter((product) =>
-      product.name.toLowerCase().includes(searchTerm.trim().toLowerCase())
-    );
-
-    if (filteredProducts.length === 0) {
-      return <p className="text-sm text-muted-foreground py-8 text-center">Aucun resultat pour votre recherche</p>;
-    }
-
-    return (
-      <div className="border border-border rounded-lg p-2 space-y-1">
-        {filteredProducts.map((product) => {
-          const isSelected = selectedIds.includes(product.id);
-
-          return (
-            <div
-              key={product.id}
-              className="flex items-center gap-3 p-2 rounded-lg hover:bg-muted/50 transition-colors border-b border-border last:border-b-0"
-            >
-              <Avatar className="h-8 w-8 flex-shrink-0">
-                <AvatarImage src={product.image_url} alt={product.name} />
-                <AvatarFallback style={{ backgroundColor: product.bg_color || '#e5e7eb' }} />
-              </Avatar>
-              <span className="text-sm font-medium flex-1 truncate">{product.name}</span>
-              <Switch checked={isSelected} onCheckedChange={() => onToggle(product.id)} />
-            </div>
-          );
-        })}
-      </div>
-    );
-  };
-
   const handleOpenDialog = (program?: LoyaltyProgram) => {
-    setTargetProductSearch('');
-    setRewardProductSearch('');
 
     if (program) {
       setFormData({
@@ -202,6 +138,8 @@ const LoyaltyPrograms = () => {
         available: program.is_active,
         type: program.type,
         target_value: program.type === 'total_spent' ? (program.target_value / 100) : program.target_value,
+        journey_end: program.journey?.end ?? 'loop',
+        journey_steps: journeyStepsFromProgram(program.journey),
         target_order_types: program.target_order_types?.length ? program.target_order_types : ['IN', 'TAKE_AWAY', 'DELIVERY'],
         target_product_ids: (program.target_products || []).map((product) => product.id),
         reward_type: program.reward_type || 'fixed_discount',
@@ -236,6 +174,53 @@ const LoyaltyPrograms = () => {
         description: 'Selectionnez au moins un type de commande cible',
         variant: 'destructive',
       });
+      return;
+    }
+
+    if (formData.type === 'journey') {
+      const journeyError = validateJourneySteps(formData.journey_steps);
+      if (journeyError) {
+        toast({ title: 'Erreur', description: journeyError, variant: 'destructive' });
+        return;
+      }
+      setIsSaving(true);
+      try {
+        const steps = journeyStepsToPayload(formData.journey_steps);
+        const payload: LoyaltyProgramMutationPayload = {
+          name: formData.name,
+          description: formData.description,
+          available: formData.available,
+          journey: { end: formData.journey_end, steps },
+          target: {
+            type: 'journey',
+            value: steps.reduce((sum, step) => sum + step.orders_required, 0),
+            order_types: formData.target_order_types.join(' '),
+            product_ids: [],
+          },
+          reward: {
+            type: steps[0].reward_type,
+            value: steps[0].reward_value,
+            order_types: formData.target_order_types.join(' '),
+            min_order_value: 0,
+            max_rewards_per_order: 1,
+            product_ids: [],
+          },
+        };
+        if (editingId) {
+          await updateLoyaltyProgram(editingId, payload);
+          toast({ title: 'Succès', description: 'Parcours mis à jour' });
+        } else {
+          await createLoyaltyProgram(payload);
+          toast({ title: 'Succès', description: 'Parcours créé' });
+        }
+        setIsDialogOpen(false);
+        resetForm();
+        await loadPrograms();
+      } catch (error) {
+        toast({ title: 'Erreur', description: 'Impossible de sauvegarder le parcours', variant: 'destructive' });
+      } finally {
+        setIsSaving(false);
+      }
       return;
     }
 
@@ -395,6 +380,11 @@ const LoyaltyPrograms = () => {
   };
 
   const formatTargetSummary = (program: LoyaltyProgram) => {
+    if (program.type === 'journey') {
+      const count = program.journey?.steps.length ?? 0;
+      return `Parcours en ${count} étape${count > 1 ? 's' : ''}${program.journey?.end === 'stop' ? '' : ', en boucle'}`;
+    }
+
     if (program.type === 'orders_count') {
       return `${program.target_value} commandes`;
     }
@@ -407,6 +397,10 @@ const LoyaltyPrograms = () => {
   };
 
   const formatRewardSummary = (program: LoyaltyProgram) => {
+    if (program.type === 'journey') {
+      return (program.journey?.steps ?? []).map((step) => describeJourneyStep(step)).join(' → ') || '-';
+    }
+
     if (program.reward_type === 'fixed_discount') {
       return `${((program.reward_value ?? 0) / 100).toFixed(2)} EUR de reduction`;
     }
@@ -478,90 +472,105 @@ const LoyaltyPrograms = () => {
           </div>
         }
       >
-        <div className="space-y-4">
-          {loading ? (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {[1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-64 rounded-lg" />
-              ))}
-            </div>
-          ) : programs.length === 0 ? (
-            <Card>
-              <CardContent className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-                <Gift className="mb-4 h-12 w-12" />
-                <p>Aucun programme de fidelite</p>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {programs.map((program) => (
-                <Card key={program.id} className="flex h-full flex-col border border-border">
-                  <CardHeader className="space-y-3 pb-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1">
-                        <CardTitle className="text-base leading-snug">{program.name}</CardTitle>
-                        <p className="text-sm text-muted-foreground">{program.description}</p>
+        <Tabs defaultValue="programs" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="programs">Programmes</TabsTrigger>
+            <TabsTrigger value="messages">Messages</TabsTrigger>
+            <TabsTrigger value="stats">Statistiques</TabsTrigger>
+          </TabsList>
+          <TabsContent value="messages">
+            <LoyaltyMessagesSettings />
+          </TabsContent>
+          <TabsContent value="stats">
+            <LoyaltyStatsPanel />
+          </TabsContent>
+          <TabsContent value="programs">
+          <div className="space-y-4">
+            {loading ? (
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {[1, 2, 3].map((i) => (
+                  <Skeleton key={i} className="h-64 rounded-lg" />
+                ))}
+              </div>
+            ) : programs.length === 0 ? (
+              <Card>
+                <CardContent className="flex flex-col items-center justify-center py-12 text-muted-foreground">
+                  <Gift className="mb-4 h-12 w-12" />
+                  <p>Aucun programme de fidelite</p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {programs.map((program) => (
+                  <Card key={program.id} className="flex h-full flex-col border border-border">
+                    <CardHeader className="space-y-3 pb-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="space-y-1">
+                          <CardTitle className="text-base leading-snug">{program.name}</CardTitle>
+                          <p className="text-sm text-muted-foreground">{program.description}</p>
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
+                            program.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
+                          }`}
+                        >
+                          {program.is_active ? 'Actif' : 'Inactif'}
+                        </span>
                       </div>
-                      <span
-                        className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
-                          program.is_active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
-                        }`}
-                      >
-                        {program.is_active ? 'Actif' : 'Inactif'}
-                      </span>
-                    </div>
-                  </CardHeader>
+                    </CardHeader>
 
-                  <CardContent className="flex flex-1 flex-col gap-4 pt-0">
-                    <div className="grid gap-3 rounded-lg bg-muted/40 p-3 sm:grid-cols-2">
-                      <div className="space-y-1">
-                        <p className="text-xs font-medium text-muted-foreground">Objectif</p>
-                        <p className="text-sm font-medium text-foreground">{formatTargetSummary(program)}</p>
-                        <p className="text-xs text-muted-foreground">{getTypeLabel(program.type)}</p>
+                    <CardContent className="flex flex-1 flex-col gap-4 pt-0">
+                      <div className="grid gap-3 rounded-lg bg-muted/40 p-3 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <p className="text-xs font-medium text-muted-foreground">Objectif</p>
+                          <p className="text-sm font-medium text-foreground">{formatTargetSummary(program)}</p>
+                          <p className="text-xs text-muted-foreground">{getTypeLabel(program.type)}</p>
+                        </div>
+
+                        <div className="space-y-1">
+                          <p className="text-xs font-medium text-muted-foreground">Recompense</p>
+                          <p className="text-sm font-medium text-foreground">{formatRewardSummary(program)}</p>
+                          <p className="text-xs text-muted-foreground">{getRewardTypeLabel(program.reward_type || '')}</p>
+                        </div>
                       </div>
 
-                      <div className="space-y-1">
-                        <p className="text-xs font-medium text-muted-foreground">Recompense</p>
-                        <p className="text-sm font-medium text-foreground">{formatRewardSummary(program)}</p>
-                        <p className="text-xs text-muted-foreground">{getRewardTypeLabel(program.reward_type || '')}</p>
-                      </div>
-                    </div>
+                      <div className="space-y-3">
+                        <div className="space-y-1">
+                          <p className="text-xs font-medium text-muted-foreground">Commandes concernees</p>
+                          <p className="text-sm text-foreground">{formatOrderTypes(program.target_order_types)}</p>
+                        </div>
 
-                    <div className="space-y-3">
-                      <div className="space-y-1">
-                        <p className="text-xs font-medium text-muted-foreground">Commandes concernees</p>
-                        <p className="text-sm text-foreground">{formatOrderTypes(program.target_order_types)}</p>
-                      </div>
+                        <div className="space-y-1">
+                          <p className="text-xs font-medium text-muted-foreground">Recompense utilisable sur</p>
+                          <p className="text-sm text-foreground">{formatOrderTypes(program.reward_order_types)}</p>
+                        </div>
 
-                      <div className="space-y-1">
-                        <p className="text-xs font-medium text-muted-foreground">Recompense utilisable sur</p>
-                        <p className="text-sm text-foreground">{formatOrderTypes(program.reward_order_types)}</p>
+                        {renderProductsSummary('Produits cibles', program.target_products)}
+                        {renderProductsSummary('Produits offerts', program.reward_products)}
                       </div>
 
-                      {renderProductsSummary('Produits cibles', program.target_products)}
-                      {renderProductsSummary('Produits offerts', program.reward_products)}
-                    </div>
-
-                    <div className="mt-auto flex items-center justify-end gap-2 pt-2">
-                      <Button variant="ghost" size="sm" onClick={() => handleOpenDialog(program)}>
-                        <Pencil className="mr-2 h-4 w-4" />
-                        Modifier
-                      </Button>
-                      <Button variant="ghost" size="sm" onClick={() => handleDeleteProgram(program.id)}>
-                        <Trash2 className="mr-2 h-4 w-4 text-destructive" />
-                        Supprimer
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
-        </div>
+                      <div className="mt-auto flex items-center justify-end gap-2 pt-2">
+                        <Button variant="ghost" size="sm" onClick={() => handleOpenDialog(program)}>
+                          <Pencil className="mr-2 h-4 w-4" />
+                          Modifier
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleDeleteProgram(program.id)}>
+                          <Trash2 className="mr-2 h-4 w-4 text-destructive" />
+                          Supprimer
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </div>
+          </TabsContent>
+        </Tabs>
       </PageContainer>
 
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingId ? 'Modifier le programme' : 'Creer un nouveau programme'}</DialogTitle>
             <DialogDescription>
@@ -575,7 +584,7 @@ const LoyaltyPrograms = () => {
             <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="general">General</TabsTrigger>
               <TabsTrigger value="target">Cible</TabsTrigger>
-              <TabsTrigger value="reward">Recompense</TabsTrigger>
+              <TabsTrigger value="reward">{formData.type === 'journey' ? 'Étapes' : 'Recompense'}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="general" className="space-y-4 pt-4">
@@ -619,7 +628,13 @@ const LoyaltyPrograms = () => {
                 <Label htmlFor="type">Type de programme</Label>
                 <Select
                   value={formData.type}
-                  onValueChange={(value: ProgramFormData['type']) => setFormData({ ...formData, type: value })}
+                  onValueChange={(value: ProgramFormData['type']) =>
+                    setFormData({
+                      ...formData,
+                      type: value,
+                      journey_steps: value === 'journey' && formData.journey_steps.length === 0 ? [newJourneyStep()] : formData.journey_steps,
+                    })
+                  }
                 >
                   <SelectTrigger className="mt-2">
                     <SelectValue />
@@ -628,10 +643,33 @@ const LoyaltyPrograms = () => {
                     <SelectItem value="orders_count">Nombre de commandes</SelectItem>
                     <SelectItem value="total_spent">Montant depense</SelectItem>
                     <SelectItem value="product_count">Nombre de produits</SelectItem>
+                    <SelectItem value="journey">Parcours de récompenses (entrée, puis dessert, puis…)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
 
+              {formData.type === 'journey' && (
+                <div>
+                  <Label>Après la dernière étape</Label>
+                  <Select
+                    value={formData.journey_end}
+                    onValueChange={(value: 'loop' | 'stop') => setFormData({ ...formData, journey_end: value })}
+                  >
+                    <SelectTrigger className="mt-2">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="loop">Le parcours recommence à la première étape</SelectItem>
+                      <SelectItem value="stop">Le parcours s'arrête</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Les étapes se définissent dans l'onglet « Étapes ».
+                  </p>
+                </div>
+              )}
+
+              {formData.type !== 'journey' && (
               <div>
                 <Label htmlFor="target">{getTargetFieldLabel(formData.type)}</Label>
                 <Input
@@ -648,26 +686,16 @@ const LoyaltyPrograms = () => {
                   className="mt-2"
                 />
               </div>
+              )}
 
               {formData.type === 'product_count' && (
                 <div className="space-y-2">
                   <Label>Produits cibles</Label>
-                  <Input
+                  <ProductChecklist
                     placeholder="Rechercher un produit cible..."
-                    value={targetProductSearch}
-                    onChange={(e) => setTargetProductSearch(e.target.value)}
+                    selected={formData.target_product_ids}
+                    onChange={(ids) => setFormData({ ...formData, target_product_ids: ids })}
                   />
-                  <div className="max-h-56 overflow-y-auto pr-1">
-                    {renderProductSelectionList(
-                      formData.target_product_ids,
-                      (productId) =>
-                        setFormData({
-                          ...formData,
-                          target_product_ids: toggleStringValue(formData.target_product_ids, productId),
-                        }),
-                      targetProductSearch
-                    )}
-                  </div>
                 </div>
               )}
 
@@ -693,6 +721,13 @@ const LoyaltyPrograms = () => {
             </TabsContent>
 
             <TabsContent value="reward" className="space-y-4 pt-4">
+              {formData.type === 'journey' ? (
+                <JourneyStepsEditor
+                  steps={formData.journey_steps}
+                  onChange={(steps) => setFormData({ ...formData, journey_steps: steps })}
+                />
+              ) : (
+              <>
               <div>
                 <Label htmlFor="reward-type">Type de recompense</Label>
                 <Select
@@ -713,22 +748,11 @@ const LoyaltyPrograms = () => {
               {formData.reward_type === 'free_product' && (
                 <div className="space-y-2">
                   <Label>Produits eligibles</Label>
-                  <Input
+                  <ProductChecklist
                     placeholder="Rechercher un produit eligible..."
-                    value={rewardProductSearch}
-                    onChange={(e) => setRewardProductSearch(e.target.value)}
+                    selected={formData.reward_product_ids}
+                    onChange={(ids) => setFormData({ ...formData, reward_product_ids: ids })}
                   />
-                  <div className="max-h-56 overflow-y-auto pr-1">
-                    {renderProductSelectionList(
-                      formData.reward_product_ids,
-                      (productId) =>
-                        setFormData({
-                          ...formData,
-                          reward_product_ids: toggleStringValue(formData.reward_product_ids, productId),
-                        }),
-                      rewardProductSearch
-                    )}
-                  </div>
                 </div>
               )}
 
@@ -812,6 +836,8 @@ const LoyaltyPrograms = () => {
                   ))}
                 </div>
               </div>
+              </>
+              )}
             </TabsContent>
           </Tabs>
 

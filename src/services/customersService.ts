@@ -93,11 +93,31 @@ export interface CustomerOrdersResult {
   };
 }
 
+export type LoyaltyRewardType = "fixed_discount" | "percent_discount" | "free_product";
+
+/** Étape d'un parcours de récompenses (programme de type « journey »). */
+export interface LoyaltyJourneyStep {
+  label: string;
+  orders_required: number;
+  reward_type: LoyaltyRewardType;
+  reward_value: number;
+  min_order_value: number;
+  max_discount_value?: number;
+  validity_days: number;
+  products: Array<{ id: string; name: string }>;
+}
+
+/** Parcours : étapes ordonnées ; "loop" = on recommence après la dernière. */
+export interface LoyaltyJourney {
+  end: "loop" | "stop";
+  steps: LoyaltyJourneyStep[];
+}
+
 export interface LoyaltyProgram {
   id: string;
   name: string;
   description: string;
-  type: "orders_count" | "total_spent" | "product_count";
+  type: "orders_count" | "total_spent" | "product_count" | "journey";
   current_value: number;
   target_value: number;
   is_active: boolean;
@@ -108,17 +128,48 @@ export interface LoyaltyProgram {
   target_products?: Array<{ id: string; name: string }>;
   reward_products?: Array<{ id: string; name: string }>;
   reward_max_discount_value?: number;
+  /** Parcours : étapes (définition du programme). */
+  journey?: LoyaltyJourney;
+  /** Parcours (progression d'un client) : nombre d'étapes, étape visée (1 = première), son libellé, commandes restantes. */
+  steps_count?: number;
+  next_step?: number;
+  next_step_label?: string;
+  orders_remaining?: number;
 }
+
+export type RewardStatus = "available" | "used" | "expired" | "revoked";
 
 export interface Reward {
   id: string;
   program_id: string;
   program_name: string;
-  reward_type: "fixed_discount" | "percent_discount" | "free_product";
+  reward_type: LoyaltyRewardType;
   reward_value: number;
   reward_products?: string[];
   is_used: boolean;
   created_at: string;
+  /** Historique : disponible, utilisée, expirée, supprimée. */
+  status: RewardStatus;
+  /** program (programme ou parcours) ou manual (offerte depuis la fiche). */
+  source: "program" | "manual";
+  note?: string;
+  expires_at?: string;
+  revoked_at?: string;
+  usage_date?: string;
+  min_order_value?: number;
+  journey_step?: number;
+}
+
+/** Récompense offerte depuis la fiche client. */
+export interface CreateCustomerRewardPayload {
+  reward_type: LoyaltyRewardType;
+  reward_value: number;
+  product_ids?: string[];
+  /** Défaut 90 jours ; 0 = sans date de fin. */
+  validity_days?: number;
+  min_order_value?: number;
+  max_discount_value?: number;
+  note?: string;
 }
 
 export interface CustomerLoyalty {
@@ -145,12 +196,25 @@ interface LegacyCreateLoyaltyProgramPayload {
   reward_products?: string[];
 }
 
+export interface LoyaltyJourneyStepPayload {
+  label: string;
+  orders_required: number;
+  reward_type: LoyaltyRewardType;
+  reward_value: number;
+  min_order_value: number;
+  max_discount_value?: number;
+  validity_days: number;
+  product_ids: string[];
+}
+
 export interface LoyaltyProgramMutationPayload {
   name: string;
   description: string;
   available: boolean;
+  /** Parcours : remplace toutes les étapes (target.type = "journey"). */
+  journey?: { end: "loop" | "stop"; steps: LoyaltyJourneyStepPayload[] };
   target: {
-    type: "orders_count" | "total_spent" | "product_count";
+    type: "orders_count" | "total_spent" | "product_count" | "journey";
     value: number;
     order_types: string;
     product_ids: string[];
@@ -232,10 +296,14 @@ interface RawLoyaltyProgress {
   loyalty_program_id?: string | number;
   current_value?: number;
   last_update?: string;
-  type?: "orders_count" | "total_spent" | "product_count" | string;
+  type?: "orders_count" | "total_spent" | "product_count" | "journey" | string;
   target_value?: number;
   name?: string;
   description?: string;
+  steps_count?: number;
+  next_step?: number;
+  next_step_label?: string;
+  orders_remaining?: number;
 }
 
 interface RawAvailableReward {
@@ -252,7 +320,28 @@ interface RawAvailableReward {
   products?: string[];
   is_used?: boolean;
   created_at?: string;
+  creation_date?: string;
   available_since?: string;
+  status?: string;
+  source?: string;
+  note?: string | null;
+  expires_at?: string | null;
+  revoked_at?: string | null;
+  usage_date?: string | null;
+  product_ids?: string[] | null;
+  min_order_value?: number;
+  journey_step?: number | null;
+}
+
+interface RawJourneyStep {
+  label?: string;
+  orders_required?: number;
+  reward_type?: string;
+  reward_value?: number;
+  min_order_value?: number;
+  max_discount_value?: number | null;
+  validity_days?: number;
+  products?: Array<{ id?: string | number; name?: string }> | null;
 }
 
 type CustomerLoyaltyApiResponse = WelloApiResponse<{
@@ -283,6 +372,7 @@ interface RawLoyaltyProgramDefinition {
     order_types?: string | string[];
     products?: Array<{ id?: string | number; name?: string }> | null;
   } | null;
+  journey?: { end?: string; steps?: RawJourneyStep[] | null } | null;
 }
 
 type LoyaltyProgramsApiResponse = WelloApiResponse<{
@@ -362,6 +452,9 @@ const mapHistoryOrderToCustomerOrder = (order: NonNullable<CustomerOrdersHistory
 const normalizeLoyaltyType = (type: RawLoyaltyProgress["type"]): LoyaltyProgram["type"] => {
   if (type === "products_count") {
     return "product_count";
+  }
+  if (type === "journey") {
+    return "journey";
   }
   if (type === "total_spent" || type === "product_count") {
     return type;
@@ -475,6 +568,23 @@ const mapProgramDefinitionToLoyaltyProgram = (item: RawLoyaltyProgramDefinition,
   target_products: mapProgramProducts(item.target?.products),
   reward_products: mapProgramProducts(item.reward?.products),
   reward_max_discount_value: item.reward?.max_discount_value,
+  ...(item.journey && Array.isArray(item.journey.steps)
+    ? {
+        journey: {
+          end: item.journey.end === "stop" ? "stop" : "loop",
+          steps: item.journey.steps.map((step) => ({
+            label: step.label || "",
+            orders_required: step.orders_required ?? 1,
+            reward_type: normalizeRewardType(step.reward_type),
+            reward_value: step.reward_value ?? 0,
+            min_order_value: step.min_order_value ?? 0,
+            ...(step.max_discount_value != null ? { max_discount_value: step.max_discount_value } : {}),
+            validity_days: step.validity_days ?? 90,
+            products: mapProgramProducts(step.products),
+          })),
+        } as LoyaltyJourney,
+      }
+    : {}),
 });
 
 const normalizeLoyaltyMutationPayload = (
@@ -574,7 +684,18 @@ const mapLoyaltyProgressToProgram = (item: RawLoyaltyProgress, index: number): L
   current_value: item.current_value ?? 0,
   target_value: item.target_value ?? 0,
   is_active: true,
+  steps_count: item.steps_count,
+  next_step: item.next_step,
+  next_step_label: item.next_step_label,
+  orders_remaining: item.orders_remaining,
 });
+
+const normalizeRewardStatus = (item: RawAvailableReward): RewardStatus => {
+  if (item.status === "available" || item.status === "used" || item.status === "expired" || item.status === "revoked") {
+    return item.status;
+  }
+  return item.is_used ? "used" : "available";
+};
 
 const mapAvailableRewardToReward = (item: RawAvailableReward, index: number): Reward => ({
   id: String(item.reward_id ?? item.id ?? `reward_${index}`),
@@ -582,9 +703,17 @@ const mapAvailableRewardToReward = (item: RawAvailableReward, index: number): Re
   program_name: item.program_name || item.name || "Récompense",
   reward_type: normalizeRewardType(item.reward_type),
   reward_value: item.reward_value ?? item.value ?? 0,
-  reward_products: item.reward_products ?? item.products,
+  reward_products: item.product_ids ?? item.reward_products ?? item.products,
   is_used: item.is_used ?? false,
-  created_at: item.created_at || item.available_since || new Date().toISOString(),
+  created_at: item.created_at || item.creation_date || item.available_since || new Date().toISOString(),
+  status: normalizeRewardStatus(item),
+  source: item.source === "manual" ? "manual" : "program",
+  ...(item.note ? { note: item.note } : {}),
+  ...(item.expires_at ? { expires_at: item.expires_at } : {}),
+  ...(item.revoked_at ? { revoked_at: item.revoked_at } : {}),
+  ...(item.usage_date ? { usage_date: item.usage_date } : {}),
+  ...(item.min_order_value ? { min_order_value: item.min_order_value } : {}),
+  ...(item.journey_step ? { journey_step: item.journey_step } : {}),
 });
 
 const normalizeCustomerLoyaltyResponse = (
@@ -758,8 +887,8 @@ const mockLoyalty: Record<string, CustomerLoyalty> = {
       { id: "lp2", name: "Fidélité VIP", description: "Dépensez 100€ pour débloquer des avantages", type: "total_spent", current_value: 7500, target_value: 10000, is_active: true }
     ],
     rewards: [
-      { id: "r1", program_id: "lp1", program_name: "10 commandes = 1 offerte", reward_type: "percent_discount", reward_value: 20, is_used: false, created_at: "2024-11-15T10:00:00Z" },
-      { id: "r2", program_id: "lp2", program_name: "Fidélité VIP", reward_type: "free_product", reward_value: 0, reward_products: ["Dessert du jour"], is_used: true, created_at: "2024-10-20T14:00:00Z" }
+      { id: "r1", program_id: "lp1", program_name: "10 commandes = 1 offerte", reward_type: "percent_discount", reward_value: 20, is_used: false, created_at: "2024-11-15T10:00:00Z", status: "available", source: "program" },
+      { id: "r2", program_id: "lp2", program_name: "Fidélité VIP", reward_type: "free_product", reward_value: 0, reward_products: ["Dessert du jour"], is_used: true, created_at: "2024-10-20T14:00:00Z", status: "used", source: "program" }
     ]
   },
   c3: {
@@ -767,7 +896,7 @@ const mockLoyalty: Record<string, CustomerLoyalty> = {
       { id: "lp1", name: "10 commandes = 1 offerte", description: "Cumulez 10 commandes pour obtenir une réduction", type: "orders_count", current_value: 10, target_value: 10, is_active: true }
     ],
     rewards: [
-      { id: "r3", program_id: "lp1", program_name: "10 commandes = 1 offerte", reward_type: "percent_discount", reward_value: 20, is_used: false, created_at: "2024-12-01T10:00:00Z" }
+      { id: "r3", program_id: "lp1", program_name: "10 commandes = 1 offerte", reward_type: "percent_discount", reward_value: 20, is_used: false, created_at: "2024-12-01T10:00:00Z", status: "available", source: "program" }
     ]
   }
 };
@@ -1085,6 +1214,54 @@ export const updateRewardStatus = async (customerId: string, rewardId: string, i
   return withMock(
     () => ({ status: "ok" }),
     () => apiClient.patch<{ status: string }>(`/customers/${customerId}/rewards/${rewardId}`, { is_used: isUsed })
+  );
+};
+
+/** Offre une récompense au client depuis sa fiche (tout le personnel, tracé). */
+export const createCustomerReward = async (customerId: string, payload: CreateCustomerRewardPayload): Promise<{ status: string; reward_id: string }> => {
+  logAPI("POST", `/customers/${customerId}/rewards`, payload);
+
+  return withMock(
+    () => ({ status: "success", reward_id: `rw_${Date.now()}` }),
+    () => apiClient.post<{ status: string; reward_id: string }>(`/customers/${customerId}/rewards`, payload)
+  );
+};
+
+/**
+ * Message affiché quand une action sur une récompense échoue. Codes émis par
+ * `CustomersHandler.CreateReward` / `DeleteReward` (API) :
+ * `customer_not_reachable`, `reward_not_revocable`, `invalid_request`.
+ */
+export const describeRewardError = (error: unknown): string => {
+  if (!isApiHttpError(error)) {
+    return error instanceof Error && error.message ? error.message : "L'opération a échoué. Réessayez dans un instant.";
+  }
+  const body = error.responseBody;
+  const data = typeof body === "object" && body !== null ? (body as { data?: unknown }).data : undefined;
+  const payload = typeof data === "object" && data !== null ? (data as { error?: unknown; message?: unknown }) : undefined;
+  const code = typeof payload?.error === "string" ? payload.error : undefined;
+  const message = typeof payload?.message === "string" ? payload.message : undefined;
+  switch (code) {
+    case "customer_not_reachable":
+      return message || "Ajoutez un téléphone ou un e-mail à la fiche pour lui offrir une récompense.";
+    case "reward_not_revocable":
+      return message || "Cette récompense est déjà utilisée ou supprimée.";
+    case "customer_not_found":
+      return "Ce client est introuvable.";
+    case "invalid_request":
+      return "Les informations saisies ne sont pas valides.";
+    default:
+      return message || "L'opération a échoué. Réessayez dans un instant.";
+  }
+};
+
+/** Supprime une récompense non utilisée (elle reste dans l'historique). */
+export const deleteCustomerReward = async (customerId: string, rewardId: string): Promise<{ status: string }> => {
+  logAPI("DELETE", `/customers/${customerId}/rewards/${rewardId}`);
+
+  return withMock(
+    () => ({ status: "success" }),
+    () => apiClient.delete<{ status: string }>(`/customers/${customerId}/rewards/${rewardId}`)
   );
 };
 
