@@ -149,7 +149,6 @@ export interface DeliverySmsSettings {
   template: string;
   sender_name: string;
   premium: boolean; // livraison premium dans l'abonnement
-  sms_available: boolean; // envoi de SMS ouvert pour l'établissement
   sms_unit_price?: number; // prix d'un SMS, en centimes
 }
 

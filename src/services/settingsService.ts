@@ -111,7 +111,6 @@ let mockDeliverySms: DeliverySmsSettings = {
   template: "Votre commande #{order_id} est en cours de livraison. Suivez-la ici : {tracking_url}",
   sender_name: "Wello Resto",
   premium: true,
-  sms_available: true,
   sms_unit_price: 7,
 };
 

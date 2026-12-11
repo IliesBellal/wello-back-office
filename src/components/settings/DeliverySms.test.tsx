@@ -5,7 +5,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { DeliverySmsForm } from './DeliverySms';
 import type { DeliverySmsSettings } from '@/types/settings';
 
-vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => ({ canManageSettings: true }) }));
+const rights = vi.hoisted(() => ({ canManageSettings: true }));
+vi.mock('@/hooks/usePermissions', () => ({ usePermissions: () => rights }));
 vi.mock('@/services/settingsService', () => ({ settingsService: {} }));
 
 const render = (overrides: Partial<DeliverySmsSettings> = {}) =>
@@ -17,7 +18,6 @@ const render = (overrides: Partial<DeliverySmsSettings> = {}) =>
           template: 'Suivi : {tracking_url}',
           sender_name: 'Chez Nous',
           premium: true,
-          sms_available: true,
           sms_unit_price: 7,
           ...overrides,
         }}
@@ -52,9 +52,11 @@ describe('DeliverySmsForm', () => {
     expect(switchIsLocked(html)).toBe(true);
   });
 
-  it('SMS désactivés pour cet établissement : bloqué, sans renvoi vers l’abonnement', () => {
-    const html = render({ sms_available: false });
-    expect(html).toContain('Contactez le support pour l&#x27;activer');
+  it('compte sans le droit de régler : bloqué, et la raison est dite', () => {
+    rights.canManageSettings = false;
+    const html = render();
+    rights.canManageSettings = true;
+    expect(html).toContain('Demandez à un responsable');
     expect(html).not.toContain('Voir l&#x27;abonnement');
     expect(switchIsLocked(html)).toBe(true);
   });

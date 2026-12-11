@@ -16,8 +16,7 @@ Carte « SMS de livraison », Établissement › Livraison
   d'abonnement dit aussi que les SMS sont en plus.
 - **Sans la livraison premium** : visible, bloqué, avec un bouton vers
   `/settings/subscription` pour qui a `settings.manage`.
-- **SMS désactivés pour l'établissement** (`sms_available` faux) : bloqué, renvoi
-  vers le support.
+- **Sans `settings.manage`** : bloqué, la carte dit de demander à un responsable.
 
 L'API doit être déployée avant cette version : l'ancienne API refuse l'activation
 sans le texte du message.

@@ -53,7 +53,7 @@ export const DeliverySmsForm = ({ initial }: { initial: DeliverySmsSettings }) =
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  const locked = !initial.premium || !initial.sms_available || !canManageSettings;
+  const locked = !initial.premium || !canManageSettings;
 
   const save = async (next: boolean) => {
     setIsSaving(true);
@@ -98,9 +98,9 @@ export const DeliverySmsForm = ({ initial }: { initial: DeliverySmsSettings }) =
         </div>
       )}
 
-      {initial.premium && !initial.sms_available && (
+      {initial.premium && !canManageSettings && (
         <p className="rounded-lg border p-4 text-sm text-muted-foreground">
-          L'envoi de SMS est désactivé pour votre établissement. Contactez le support pour l'activer.
+          Votre compte ne permet pas de changer ce réglage. Demandez à un responsable.
         </p>
       )}
 
