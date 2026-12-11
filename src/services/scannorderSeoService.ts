@@ -41,7 +41,7 @@ export interface ScanNOrderSeoSettings {
   google: GoogleProfile;
   /** Recherche de la fiche par l'API Google disponible ; sinon saisie seule. */
   google_search_available: boolean;
-  /** Demande d'avis Google par e-mail après chaque commande ScanNOrder. */
+  /** Demande d'avis Google par e-mail après chaque commande ou réservation servie. */
   review_request_enabled: boolean;
   review_requests_sent_30d: number;
 }
@@ -68,6 +68,8 @@ export interface ScanNOrderSeoUpdate {
   review_request_enabled?: boolean;
 }
 
+export type ReviewRequestUpdate = Pick<ScanNOrderSeoUpdate, 'google_review_url' | 'review_request_enabled'>;
+
 export interface ScanNOrderSeoSuggestion {
   description: string;
   cuisine_types: string[];
@@ -81,6 +83,25 @@ export const scannorderSeoService = {
 
   async update(changes: ScanNOrderSeoUpdate): Promise<ScanNOrderSeoSettings> {
     const response = await apiClient.patch<Envelope<ScanNOrderSeoSettings>>(ENDPOINT, changes, OWN_ERRORS);
+    return response.data;
+  },
+
+  /** Réglages, ou null si l'établissement n'en a pas encore (créés au premier enregistrement). */
+  async getOrNull(): Promise<ScanNOrderSeoSettings | null> {
+    try {
+      return await scannorderSeoService.get();
+    } catch (error) {
+      if (isApiHttpError(error) && error.status === 404) return null;
+      throw error;
+    }
+  },
+
+  /**
+   * Lien d'avis et demande d'avis seulement : route ouverte aux droits
+   * ScanNOrder ou Réservations (PATCH …/seo/review-request).
+   */
+  async updateReviewRequest(changes: ReviewRequestUpdate): Promise<ScanNOrderSeoSettings> {
+    const response = await apiClient.patch<Envelope<ScanNOrderSeoSettings>>(`${ENDPOINT}/review-request`, changes, OWN_ERRORS);
     return response.data;
   },
 

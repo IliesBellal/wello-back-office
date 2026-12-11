@@ -14,6 +14,8 @@ import {
   type GoogleCandidate,
   type ScanNOrderSeoSettings,
 } from '@/services/scannorderSeoService';
+import { GoogleReviewLinkSteps, ReviewRequestRules } from '@/components/reviews/ReviewRequestHelp';
+import { reviewRequestsSentLabel } from '@/components/reviews/reviewRequestLabels';
 
 // Onglet « Référencement » de la page ScanNOrder : ce que Google et Bing
 // affichent de la page de commande de l'établissement. Enregistrement propre
@@ -509,34 +511,7 @@ export function ScanNOrderSeoPanel({
               <p className="text-xs text-muted-foreground">
                 Rempli automatiquement quand vous choisissez votre fiche. Sinon, récupérez-le vous-même :
               </p>
-              <ol className="list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
-                <li>
-                  Accédez à votre fiche d'établissement sur{' '}
-                  <a
-                    href="https://business.google.com/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-medium text-primary underline-offset-2 hover:underline"
-                  >
-                    business.google.com
-                  </a>
-                  .
-                </li>
-                <li>
-                  Sélectionnez « Voir les avis », puis « Recevoir plus d'avis » (icône « Partager »).
-                </li>
-                <li>Sélectionnez « Copier » pour copier le lien vers les avis, puis collez-le ci-dessus.</li>
-              </ol>
-              <p className="text-xs text-muted-foreground">
-                <a
-                  href="https://support.google.com/business/answer/16816815?hl=fr"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-primary underline-offset-2 hover:underline"
-                >
-                  Aide Google <ExternalLink className="h-3 w-3" />
-                </a>
-              </p>
+              <GoogleReviewLinkSteps />
             </div>
 
             {accessUrl && (
@@ -563,7 +538,7 @@ export function ScanNOrderSeoPanel({
           <CardHeader>
             <CardTitle>Demande d'avis par e-mail</CardTitle>
             <CardDescription>
-              Plus d'avis Google, c'est plus de visibilité sur Google Maps. Après chaque commande ScanNOrder, le client
+              Plus d'avis Google, c'est plus de visibilité sur Google Maps. Après chaque commande ou réservation, le client
               reçoit un e-mail à votre nom et à vos couleurs avec un bouton « Laisser un avis sur Google ».
             </CardDescription>
           </CardHeader>
@@ -571,7 +546,7 @@ export function ScanNOrderSeoPanel({
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-1">
                 <Label htmlFor="seo-review-request" className="text-sm font-medium">
-                  Demander un avis après chaque commande en ligne
+                  Demander un avis après chaque commande ou réservation
                 </Label>
                 {!reviewUrlDraft && (
                   <p className="text-xs text-muted-foreground">Renseignez d'abord le lien pour laisser un avis.</p>
@@ -584,18 +559,9 @@ export function ScanNOrderSeoPanel({
                 onCheckedChange={(checked) => update({ reviewRequestEnabled: checked })}
               />
             </div>
-            <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-              <li>Envoyé environ 1 h 30 après la clôture de la commande, entre 9 h et 21 h.</li>
-              <li>Au plus une demande par client tous les 90 jours.</li>
-              <li>Chaque e-mail contient un lien pour ne plus en recevoir.</li>
-              <li>Tous les clients reçoivent la même demande, sans contrepartie : c'est la règle de Google sur les avis.</li>
-            </ul>
+            <ReviewRequestRules />
             <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-              <p className="text-sm text-muted-foreground">
-                {settings.review_requests_sent_30d > 0
-                  ? `${settings.review_requests_sent_30d} demande${settings.review_requests_sent_30d > 1 ? 's' : ''} envoyée${settings.review_requests_sent_30d > 1 ? 's' : ''} ces 30 derniers jours.`
-                  : 'Aucune demande envoyée ces 30 derniers jours.'}
-              </p>
+              <p className="text-sm text-muted-foreground">{reviewRequestsSentLabel(settings.review_requests_sent_30d)}</p>
               <Button
                 variant="outline"
                 onClick={handleReviewTest}
