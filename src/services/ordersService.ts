@@ -128,6 +128,22 @@ export interface OrderCustomer {
   creation_date: unknown;
 }
 
+/**
+ * Ligne de frais d'une commande (`fees`) : livraison, non-présentation.
+ * Lecture seule. Afficher `delivery_fees`, puis les frais autres que
+ * `delivery` (voir `extraOrderFees`, src/lib/orderFees.ts).
+ */
+export interface OrderFee {
+  id: number;
+  /** `delivery`, `no_show`… */
+  type: string;
+  label: string;
+  /** TTC, en centimes. */
+  amount: number;
+  /** Taux de TVA en %, absent s'il n'est pas connu. */
+  tva_rate?: number | null;
+}
+
 export interface Order {
   order_id: string;
   merchant_id?: string;
@@ -154,6 +170,8 @@ export interface Order {
   isDelivery: number;
   merchant_approval: string;
   delivery_fees: number;
+  /** Lignes de frais ; absent avec une API antérieure. */
+  fees?: OrderFee[];
   customer: OrderCustomer | null;
   comments: unknown[];
   payments: OrderPayment[];

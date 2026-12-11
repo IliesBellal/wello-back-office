@@ -21,6 +21,7 @@ import { ExportButton } from '@/components/analytics';
 import { analyticsService, type OrderHistoryResponse } from '@/services/analyticsService';
 import { useOrderHistorySearchParams } from '@/hooks/useOrderHistorySearchParams';
 import { ordersService, type Order } from '@/services/ordersService';
+import { extraOrderFees, orderFeeLabel } from '@/lib/orderFees';
 import { UpsellBadge } from '@/components/orders/UpsellBadge';
 import { ExpectedPaymentNotice } from '@/components/orders/ExpectedPayment';
 import {
@@ -479,6 +480,12 @@ export const OrderDetailModal = ({ isOpen, onClose, orderId, zIndex = 50 }: Orde
                   <span>{formatCents(orderDetail.delivery_fees)}</span>
                 </div>
               )}
+              {extraOrderFees(orderDetail.fees).map((fee) => (
+                <div key={fee.id} className="flex justify-between">
+                  <span>{orderFeeLabel(fee)}</span>
+                  <span>{formatCents(fee.amount)}</span>
+                </div>
+              ))}
               <div className="flex justify-between">
                 <span>TVA</span>
                 <span>{formatCents(orderDetail.TVA)}</span>
