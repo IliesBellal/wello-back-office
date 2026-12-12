@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 
 import { GuaranteeSettingsForm } from './GuaranteeSettingsCard';
 import { GuaranteeDetailView } from './BookingGuaranteePanel';
-import { cancellationExplanation, guaranteePolicyPreview } from './guaranteeTexts';
+import { cancellationExplanation, guaranteeListBadge, guaranteePolicyPreview } from './guaranteeTexts';
+import { GuaranteeListBadge } from './GuaranteeListBadge';
 import { parseEurosToCents, type GuaranteeDetail, type GuaranteeSettings } from '@/services/bookingGuaranteeService';
 
 vi.mock('@/services/integrationsService', () => ({ integrationsService: {} }));
@@ -149,5 +150,29 @@ describe('GuaranteeDetailView', () => {
     expect(html).toContain('Prélevé');
     expect(html).toContain('Rembourser');
     expect(html).toContain('À rembourser (au plus 80,00 €)');
+  });
+});
+
+describe('pastille de la liste des réservations', () => {
+  it('seulement ce qui compte en service, mêmes mots que la caisse', () => {
+    expect(guaranteeListBadge('active')?.label).toBe('Empreinte');
+    expect(guaranteeListBadge('charge_pending')?.label).toBe('Empreinte');
+    expect(guaranteeListBadge('unavailable')?.label).toBe('Sans empreinte');
+    expect(guaranteeListBadge('charge_failed')?.label).toBe('Prélèvement refusé');
+    expect(guaranteeListBadge('requires_action')?.label).toBe('Prélèvement refusé');
+    expect(guaranteeListBadge('charged')?.label).toBe('Prélevé');
+    for (const status of ['released', 'expired', 'refunded', 'awaiting', 'disputed', 'inconnu']) {
+      expect(guaranteeListBadge(status)).toBeNull();
+    }
+  });
+  it("sans empreinte (non activée, sous le minimum de couverts) : rien n'est affiché", () => {
+    expect(renderToStaticMarkup(<GuaranteeListBadge status={undefined} />)).toBe('');
+    expect(renderToStaticMarkup(<GuaranteeListBadge status="" />)).toBe('');
+    expect(renderToStaticMarkup(<GuaranteeListBadge status="released" />)).toBe('');
+    expect(renderToStaticMarkup(<GuaranteeListBadge status="active" />)).toContain('Empreinte');
+  });
+  it("l'annulation tardive passe par la caisse (pas d'annulation au back-office)", () => {
+    expect(cancellationExplanation(24, 48)).toContain('depuis la caisse.');
+    expect(cancellationExplanation(24, 48)).not.toContain('back-office');
   });
 });

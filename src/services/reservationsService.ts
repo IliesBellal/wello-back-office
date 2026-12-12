@@ -69,6 +69,8 @@ export interface BookingListItemApi {
   customer_name: string;
   customer_tel: string;
   assigned_tables: string[];
+  /** Empreinte bancaire (absente sans empreinte). */
+  guarantee_status?: string;
 }
 
 export interface BookingLocation {

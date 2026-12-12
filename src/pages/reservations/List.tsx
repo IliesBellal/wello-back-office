@@ -24,6 +24,7 @@ import { useToast } from "@/hooks/use-toast";
 import { qk } from "@/lib/queryKeys";
 import { BookingGuaranteePanel } from "@/components/reservations/BookingGuaranteePanel";
 import { GuaranteesToProcessCard } from "@/components/reservations/GuaranteesToProcessCard";
+import { GuaranteeListBadge } from "@/components/reservations/GuaranteeListBadge";
 import {
   acceptBooking,
   assignBookingLocations,
@@ -489,9 +490,14 @@ const ReservationsListPage = () => {
       key: "status",
       label: "Statut",
       sortable: true,
-      width: "w-[140px]",
-      render: (value: string) => (
-        <Badge className={statusClassName(value)}>{statusLabel(value)}</Badge>
+      width: "w-[180px]",
+      // Pastille d'empreinte sous le statut, seulement quand il y en a une :
+      // sans empreinte activée, la colonne reste telle quelle.
+      render: (value: string, row: BookingListItemApi) => (
+        <div className="flex flex-wrap items-center gap-1">
+          <Badge className={statusClassName(value)}>{statusLabel(value)}</Badge>
+          <GuaranteeListBadge status={row.guarantee_status} />
+        </div>
       ),
     },
     {

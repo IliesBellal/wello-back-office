@@ -42,6 +42,27 @@ export const guaranteeStatusClassName = (status: GuaranteeStatus): string =>
   `border-transparent ${STATUS_CLASSES[status] ?? "bg-zinc-100 text-zinc-700"}`;
 
 /**
+ * Pastille de la liste des réservations : seulement ce qui compte en service,
+ * mêmes mots que la caisse. Rien sans empreinte (établissement qui ne l'a pas
+ * activée, réservation sous le minimum de couverts) ni pour une carte
+ * libérée, un délai dépassé, un remboursement…
+ */
+const LIST_BADGES: Partial<Record<GuaranteeStatus, string>> = {
+  active: "Empreinte",
+  charge_pending: "Empreinte",
+  unavailable: "Sans empreinte",
+  charge_failed: "Prélèvement refusé",
+  requires_action: "Prélèvement refusé",
+  charged: "Prélevé",
+};
+
+export function guaranteeListBadge(status?: string | null): { label: string; className: string } | null {
+  if (!status) return null;
+  const label = LIST_BADGES[status as GuaranteeStatus];
+  return label ? { label, className: guaranteeStatusClassName(status as GuaranteeStatus) } : null;
+}
+
+/**
  * Explication sous les champs (§4) : délai gratuit et délai d'annulation en
  * ligne (réglage « Annulation par le client » de cette page).
  */
@@ -54,7 +75,7 @@ export function cancellationExplanation(freeHours: number, cancelLimitHours: num
     return `${online} Sans délai d'annulation gratuite, seule l'absence est facturée.`;
   }
   if (cancelLimitHours >= freeHours) {
-    return `${online} Une annulation en ligne n'est donc jamais tardive : une annulation tardive (moins de ${freeHours} h avant) passe par votre équipe, depuis la caisse ou le back-office.`;
+    return `${online} Une annulation en ligne n'est donc jamais tardive : une annulation tardive (moins de ${freeHours} h avant) passe par votre équipe, depuis la caisse.`;
   }
   const span =
     cancelLimitHours > 0 ? `Entre ${freeHours} h et ${cancelLimitHours} h avant` : `Moins de ${freeHours} h avant`;
