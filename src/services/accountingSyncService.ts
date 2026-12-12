@@ -231,6 +231,9 @@ export const PAYMENT_MOP_OPTIONS: ReadonlyArray<{ key: string; label: string }> 
   { key: 'TR', label: 'Titres-restaurant' },
   { key: 'STRIPE', label: 'Paiement en ligne' },
   { key: 'KIOSK', label: 'Borne de commande' },
+  // Frais de réservation prélevés sur l'empreinte bancaire : sans compte
+  // propre, l'API prend celui du paiement en ligne.
+  { key: 'BOOKING', label: 'Frais de réservation' },
   { key: 'UBER_EATS', label: 'Uber Eats' },
   { key: 'DELIVEROO', label: 'Deliveroo' },
   { key: 'CHEQUE', label: 'Chèque' },
