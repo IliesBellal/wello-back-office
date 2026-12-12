@@ -55,6 +55,9 @@ export const vatChannels = [
   { id: 'SCANNORDER', label: 'ScanNOrder' },
   { id: 'UBER_EATS', label: 'Uber Eats' },
   { id: 'DELIVEROO', label: 'Deliveroo' },
+  // Frais de réservation (non-présentation, annulation tardive) prélevés sur
+  // l'empreinte bancaire : sans ce canal, cocher tous les autres les exclurait.
+  { id: 'RESERVATION', label: 'Réservation' },
 ];
 
 export const vatOrderTypes = [

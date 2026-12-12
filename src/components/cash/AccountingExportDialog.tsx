@@ -35,6 +35,7 @@ const CHANNEL_LABELS: Record<string, string> = {
   SCANNORDER: 'ScanNOrder',
   UBER_EATS: 'Uber Eats',
   DELIVEROO: 'Deliveroo',
+  RESERVATION: 'Réservation',
 };
 
 const formatDay = (value: Date | string) => {

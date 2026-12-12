@@ -256,6 +256,7 @@ export const financialReportsService = {
           { value: 'SCANNORDER', label: 'ScanNOrder' },
           { value: 'UBER_EATS', label: 'Uber Eats' },
           { value: 'DELIVEROO', label: 'Deliveroo' },
+          { value: 'RESERVATION', label: 'Réservation' },
         ],
       }),
       async () => {

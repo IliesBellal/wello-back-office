@@ -22,6 +22,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { qk } from "@/lib/queryKeys";
+import { BookingGuaranteePanel } from "@/components/reservations/BookingGuaranteePanel";
+import { GuaranteesToProcessCard } from "@/components/reservations/GuaranteesToProcessCard";
 import {
   acceptBooking,
   assignBookingLocations,
@@ -50,6 +52,8 @@ const STATUS_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "seated", label: "Installée" },
   { value: "denied", label: "Refusée" },
   { value: "cancelled", label: "Annulée" },
+  { value: "no_show", label: "Absent" },
+  { value: "awaiting_guarantee", label: "Carte en attente" },
 ];
 
 const SOURCE_OPTIONS: Array<{ value: string; label: string }> = [
@@ -67,6 +71,10 @@ const statusLabel = (status: ReservationStatus): string => {
   if (key === "seated") return "Installée";
   if (key === "denied") return "Refusée";
   if (key === "cancelled") return "Annulée";
+  if (key === "no_show") return "Absent";
+  if (key === "completed" || key === "0") return "Terminée";
+  // Réservation en ligne qui attend l'enregistrement de la carte bancaire.
+  if (key === "awaiting_guarantee") return "Carte en attente";
   return key;
 };
 
@@ -75,6 +83,8 @@ const statusClassName = (status: ReservationStatus): string => {
   if (key === "pending") return "bg-amber-100 text-amber-800 border-transparent";
   if (key === "confirmed") return "bg-emerald-100 text-emerald-800 border-transparent";
   if (key === "seated") return "bg-sky-100 text-sky-800 border-transparent";
+  if (key === "awaiting_guarantee") return "bg-amber-100 text-amber-800 border-transparent";
+  if (key === "completed" || key === "0") return "bg-zinc-100 text-zinc-700 border-transparent";
   return "bg-rose-100 text-rose-800 border-transparent";
 };
 
@@ -316,6 +326,8 @@ function BookingDetailsSheet({ bookingId, open, onOpenChange }: BookingDetailsSh
               </div>
             </div>
 
+            <BookingGuaranteePanel bookingId={detail.booking_id} />
+
             <div className="space-y-2">
               <h3 className="text-sm font-semibold">Tables attribuées</h3>
               <div className="grid gap-2 rounded-md border p-3">
@@ -530,6 +542,11 @@ const ReservationsListPage = () => {
     setDetailOpen(true);
   };
 
+  const openDetailsById = (bookingId: string) => {
+    setSelectedBookingId(bookingId);
+    setDetailOpen(true);
+  };
+
   return (
     <DashboardLayout>
       <PageContainer
@@ -543,6 +560,7 @@ const ReservationsListPage = () => {
         }
       >
         <div className="space-y-6">
+          <GuaranteesToProcessCard onOpen={openDetailsById} />
           <div className="grid gap-3 rounded-lg border border-border bg-card p-4 md:grid-cols-2 xl:grid-cols-6">
             <div className="relative xl:col-span-2">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

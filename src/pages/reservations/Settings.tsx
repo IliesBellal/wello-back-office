@@ -8,6 +8,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { PageContainer } from "@/components/shared";
 import { GoogleReviewRequestSettings } from "@/components/reviews/GoogleReviewRequestSettings";
+import { GuaranteeSettingsCard } from "@/components/reservations/GuaranteeSettingsCard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -1007,6 +1008,8 @@ const ReservationsSettingsPageContent = () => {
               </div>
             </CardContent>
           </Card>
+
+          <GuaranteeSettingsCard />
 
           <GoogleReviewRequestSettings />
         </div>
