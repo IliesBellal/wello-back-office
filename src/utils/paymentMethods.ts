@@ -28,7 +28,7 @@ export const PAYMENT_METHOD_LABELS: Record<string, string> = {
   UBER_EATS: 'Uber Eats',
   DELIVEROO: 'Deliveroo',
   KIOSK: 'Borne de commande',
-  BOOKING: 'Frais de réservation',
+  BOOKING: "Frais d'absence et d'annulation",
   ACCOUNT: 'Compte client',
   CHEQUE: 'Chèque',
   TRANSFER: 'Virement',

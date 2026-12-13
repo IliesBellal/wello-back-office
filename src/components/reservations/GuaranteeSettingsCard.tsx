@@ -61,6 +61,7 @@ export function GuaranteeSettingsForm({ settings }: { settings: GuaranteeSetting
   const [amount, setAmount] = useState(euros(settings.guarantee_amount_per_person_cents));
   const [minParty, setMinParty] = useState(String(settings.guarantee_min_party_size || 1));
   const [freeHours, setFreeHours] = useState(String(settings.guarantee_free_cancellation_hours));
+  const [autoCharge, setAutoCharge] = useState(settings.guarantee_auto_charge ?? false);
   const [onboarding, setOnboarding] = useState(false);
 
   useEffect(() => {
@@ -68,7 +69,9 @@ export function GuaranteeSettingsForm({ settings }: { settings: GuaranteeSetting
     setAmount(euros(settings.guarantee_amount_per_person_cents));
     setMinParty(String(settings.guarantee_min_party_size || 1));
     setFreeHours(String(settings.guarantee_free_cancellation_hours));
+    setAutoCharge(settings.guarantee_auto_charge ?? false);
   }, [settings]);
+  const autoChargeDays = settings.auto_charge_delay_days || 5;
 
   const amountCents = amount.trim() === "" ? null : parseEurosToCents(amount);
   const minPartySize = Number.parseInt(minParty, 10);
@@ -93,15 +96,21 @@ export function GuaranteeSettingsForm({ settings }: { settings: GuaranteeSetting
     enabled !== settings.guarantee_enabled ||
     amountCents !== settings.guarantee_amount_per_person_cents ||
     minPartySize !== settings.guarantee_min_party_size ||
-    freeCancellationHours !== settings.guarantee_free_cancellation_hours;
+    freeCancellationHours !== settings.guarantee_free_cancellation_hours ||
+    autoCharge !== (settings.guarantee_auto_charge ?? false);
 
   const previewPartySize = Math.max(settings.policy_preview_party_size || 2, Number.isInteger(minPartySize) ? minPartySize : 1);
   const preview = useMemo(
     () =>
       amountCents && amountCents >= 100 && Number.isInteger(freeCancellationHours)
-        ? guaranteePolicyPreview(amountCents, Math.max(0, freeCancellationHours), previewPartySize)
+        ? guaranteePolicyPreview(
+            amountCents,
+            Math.max(0, freeCancellationHours),
+            previewPartySize,
+            autoCharge ? autoChargeDays : null,
+          )
         : "",
-    [amountCents, freeCancellationHours, previewPartySize],
+    [amountCents, freeCancellationHours, previewPartySize, autoCharge, autoChargeDays],
   );
 
   const save = useMutation({
@@ -111,6 +120,7 @@ export function GuaranteeSettingsForm({ settings }: { settings: GuaranteeSetting
         guarantee_amount_per_person_cents: amountCents,
         guarantee_min_party_size: minPartySize,
         guarantee_free_cancellation_hours: freeCancellationHours,
+        guarantee_auto_charge: autoCharge,
       }),
     onSuccess: (next) => {
       queryClient.setQueryData(GUARANTEE_SETTINGS_KEY, next);
@@ -157,7 +167,7 @@ export function GuaranteeSettingsForm({ settings }: { settings: GuaranteeSetting
             <CardDescription>
               Limitez les absences : le client enregistre sa carte en réservant en ligne. Rien n'est prélevé à la
               réservation ; en cas d'absence ou d'annulation tardive, vous prélevez les frais depuis la caisse ou le
-              back-office.
+              back-office, ou automatiquement si vous l'activez.
             </CardDescription>
           </div>
           <Badge
@@ -259,6 +269,22 @@ export function GuaranteeSettingsForm({ settings }: { settings: GuaranteeSetting
             </div>
             {errors.freeHours && <p className="text-xs text-destructive">{errors.freeHours}</p>}
           </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-4 rounded-lg border p-4">
+          <div className="space-y-0.5">
+            <Label htmlFor="guarantee-auto-charge" className="text-sm font-medium">
+              Prélever automatiquement
+            </Label>
+            <p className="text-sm text-muted-foreground" data-testid="guarantee-auto-charge-explanation">
+              Absence notée par votre équipe ou annulation tardive faite par le client : les frais sont prélevés{" "}
+              {autoChargeDays} jours après la réservation, à 10 h, sans geste de votre part. Le client est prévenu par
+              e-mail ; vous pouvez annuler le prélèvement d'ici là, depuis la caisse ou le back-office. Une annulation
+              faite par votre équipe n'est jamais prélevée automatiquement : vous choisissez sur le moment. Les
+              empreintes déjà enregistrées gardent les conditions acceptées par le client.
+            </p>
+          </div>
+          <Switch id="guarantee-auto-charge" checked={autoCharge} onCheckedChange={setAutoCharge} />
         </div>
 
         {!errors.freeHours && (

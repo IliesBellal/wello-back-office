@@ -10,18 +10,28 @@ const fr = {
   amountOne: (perPerson: string) => `des frais de ${perPerson}`,
   amountMany: (perPerson: string, total: string, partySize: number) =>
     `des frais de ${perPerson} par personne (${total} pour ${partySize} personnes)`,
-  tail: "pourront être prélevés sur cette carte, au plus tard 7 jours après la date de la réservation. Aucun montant n'est prélevé aujourd'hui.",
+  tail: "pourront être prélevés sur cette carte, au plus tard 7 jours après la date de la réservation.",
+  autoCharge: (days: number) =>
+    ` Sans geste du restaurant, ils le seront automatiquement ${days} jours après cette date, après un e-mail pour vous prévenir.`,
+  today: " Aucun montant n'est prélevé aujourd'hui.",
 };
 
 const euros = (cents: number): string =>
   new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(cents / 100);
 
-export function guaranteePolicyPreview(amountPerPersonCents: number, freeCancellationHours: number, partySize: number): string {
+/** autoChargeDays : délai du prélèvement automatique, null s'il n'est pas activé. */
+export function guaranteePolicyPreview(
+  amountPerPersonCents: number,
+  freeCancellationHours: number,
+  partySize: number,
+  autoChargeDays: number | null = null,
+): string {
   const lead = freeCancellationHours > 0 ? fr.leadLate(freeCancellationHours) : fr.leadNoShow;
   const perPerson = euros(amountPerPersonCents);
   const amount =
     partySize > 1 ? fr.amountMany(perPerson, euros(amountPerPersonCents * partySize), partySize) : fr.amountOne(perPerson);
-  return `${lead}, ${amount} ${fr.tail}`;
+  const auto = autoChargeDays ? fr.autoCharge(autoChargeDays) : "";
+  return `${lead}, ${amount} ${fr.tail}${auto}${fr.today}`;
 }
 
 export const GUARANTEE_SETTINGS_KEY = ["reservations", "guarantee-settings"] as const;

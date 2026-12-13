@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 
 import { GuaranteeSettingsForm } from './GuaranteeSettingsCard';
 import { GuaranteeDetailView } from './BookingGuaranteePanel';
+import { historyLine } from './guaranteeHistory';
 import { cancellationExplanation, guaranteeListBadge, guaranteePolicyPreview } from './guaranteeTexts';
 import { GuaranteeListBadge } from './GuaranteeListBadge';
 import { parseEurosToCents, type GuaranteeDetail, type GuaranteeSettings } from '@/services/bookingGuaranteeService';
@@ -36,6 +37,11 @@ describe('texte de la politique', () => {
   it("reprend le texte de l'API (PolicyText)", () => {
     expect(plain(guaranteePolicyPreview(2000, 24, 4))).toBe(
       "En cas d'absence ou d'annulation moins de 24 h avant votre réservation, des frais de 20,00 € par personne (80,00 € pour 4 personnes) pourront être prélevés sur cette carte, au plus tard 7 jours après la date de la réservation. Aucun montant n'est prélevé aujourd'hui.",
+    );
+  });
+  it("prélèvement automatique annoncé (PolicyText avec autoCharge)", () => {
+    expect(plain(guaranteePolicyPreview(2000, 0, 1, 5))).toBe(
+      "En cas d'absence, des frais de 20,00 € pourront être prélevés sur cette carte, au plus tard 7 jours après la date de la réservation. Sans geste du restaurant, ils le seront automatiquement 5 jours après cette date, après un e-mail pour vous prévenir. Aucun montant n'est prélevé aujourd'hui.",
     );
   });
 });
@@ -80,6 +86,17 @@ describe('GuaranteeSettingsForm', () => {
     );
     expect(html).toContain('Activer les paiements');
     expect(/<button[^>]*role="switch"[^>]* disabled=""/.test(html)).toBe(true);
+  });
+
+  it('prélèvement automatique : interrupteur, explication et aperçu', () => {
+    const off = wrap(<GuaranteeSettingsForm settings={settings({ auto_charge_delay_days: 5 })} />);
+    expect(off).toContain('Prélever automatiquement');
+    expect(off).toContain('5 jours après la réservation');
+    expect(off).not.toContain('automatiquement 5 jours après cette date');
+    const on = wrap(
+      <GuaranteeSettingsForm settings={settings({ guarantee_auto_charge: true, auto_charge_delay_days: 5 })} />,
+    );
+    expect(on).toContain('automatiquement 5 jours après cette date');
   });
 });
 
@@ -150,6 +167,63 @@ describe('GuaranteeDetailView', () => {
     expect(html).toContain('Prélevé');
     expect(html).toContain('Rembourser');
     expect(html).toContain('À rembourser (au plus 80,00 €)');
+  });
+});
+
+describe('prélèvement automatique', () => {
+  it('prévu : date, montant et « Annuler le prélèvement »', () => {
+    const html = wrap(
+      <GuaranteeDetailView bookingId="42" detail={detail({ auto_charge_at: '2026-12-19T09:00:00Z' })} />,
+    );
+    expect(html).toContain('Prélèvement automatique');
+    expect(html).toContain('19/12/2026');
+    expect(html).toContain('Annuler le prélèvement');
+    expect(html).not.toContain('Libérer la carte');
+  });
+
+  it('historique : prévu, annulé, système, e-mail', () => {
+    expect(
+      historyLine({
+        event_type: 'guarantee_auto_charge_scheduled',
+        source: 'pos',
+        metadata: { auto_charge_at: '2026-12-19T09:00:00Z', amount_cents: 8000 },
+        created_at: '',
+      }),
+    ).toMatch(/^Prélèvement automatique prévu le 19\/12\/2026 à \d\d:00 80,00\s€ depuis la caisse$/);
+    expect(
+      historyLine({
+        event_type: 'guarantee_auto_charge_cancelled',
+        source: 'pos',
+        metadata: { reason: 'customer_arrived' },
+        created_at: '',
+      }),
+    ).toBe('Prélèvement automatique annulé (client arrivé) depuis la caisse');
+    expect(
+      historyLine({
+        event_type: 'guarantee_released',
+        source: 'backoffice',
+        metadata: { reason: 'staff', auto_charge_cancelled: true },
+        created_at: '',
+      }),
+    ).toBe('Carte libérée (prélèvement automatique annulé) depuis le back-office');
+    expect(
+      plain(
+        historyLine({
+          event_type: 'guarantee_charge_attempted',
+          source: 'system',
+          metadata: { amount_cents: 8000 },
+          created_at: '',
+        }),
+      ),
+    ).toBe('Prélèvement demandé 80,00 € automatiquement');
+    expect(
+      historyLine({
+        event_type: 'guarantee_payment_link_sent',
+        source: 'backoffice',
+        metadata: { amount_cents: 8000, channel: 'email' },
+        created_at: '',
+      }),
+    ).toContain('par e-mail depuis le back-office');
   });
 });
 

@@ -22,6 +22,10 @@ export interface GuaranteeSettings {
   /** Délai jusqu'auquel le client peut annuler en ligne (réglage existant) */
   cancel_booking_limit_offset_hours: number;
   charge_window_days: number;
+  /** Frais prélevés automatiquement après une absence ou une annulation tardive par le client */
+  guarantee_auto_charge?: boolean;
+  /** Délai du prélèvement automatique, en jours après la réservation */
+  auto_charge_delay_days?: number;
 }
 
 export interface GuaranteeSettingsInput {
@@ -29,6 +33,7 @@ export interface GuaranteeSettingsInput {
   guarantee_amount_per_person_cents: number | null;
   guarantee_min_party_size: number;
   guarantee_free_cancellation_hours: number;
+  guarantee_auto_charge: boolean;
 }
 
 export type GuaranteeStatus =
@@ -61,6 +66,8 @@ export interface Guarantee {
   charge_deadline: string;
   released_at?: string;
   released_reason?: string;
+  /** Le texte accepté par le client annonçait le prélèvement automatique */
+  auto_charge?: boolean;
   created_at: string;
 }
 
@@ -100,6 +107,8 @@ export interface GuaranteeDetail {
   can_send_link: boolean;
   can_release: boolean;
   can_refund: boolean;
+  /** Prélèvement automatique prévu ; « Libérer la carte » l'annule */
+  auto_charge_at?: string;
   attempts: GuaranteeAttempt[];
   history: GuaranteeHistoryItem[];
 }
@@ -124,6 +133,8 @@ export interface GuaranteeToProcessItem {
   charge_deadline: string;
   card_brand?: string;
   card_last4?: string;
+  /** Prélèvement automatique prévu */
+  auto_charge_at?: string;
 }
 
 const SOURCE = "backoffice";
@@ -179,14 +190,11 @@ export const bookingGuaranteeService = {
     return res.data;
   },
 
-  sendPaymentLink: async (
-    bookingId: string,
-    amountCents: number,
-    channel: "email" | "sms",
-  ): Promise<{ status: string; expires_at: string }> => {
+  /** Lien de paiement envoyé au client par e-mail. */
+  sendPaymentLink: async (bookingId: string, amountCents: number): Promise<{ status: string; expires_at: string }> => {
     const res = await apiClient.post<WelloApiResponse<{ status: string; expires_at: string }>>(
       `${base(bookingId)}/payment-link`,
-      { amount_cents: amountCents, channel, source: SOURCE },
+      { amount_cents: amountCents, channel: "email", source: SOURCE },
       quiet,
     );
     return res.data;

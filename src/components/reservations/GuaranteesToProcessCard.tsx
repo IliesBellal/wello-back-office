@@ -39,7 +39,8 @@ export function GuaranteesToProcessCard({ onOpen }: { onOpen: (bookingId: string
           Empreintes à traiter ({items.length})
         </CardTitle>
         <CardDescription>
-          Absences et annulations tardives dont les frais peuvent encore être prélevés.
+          Absences et annulations tardives dont les frais peuvent encore être prélevés (ou dont le prélèvement
+          automatique est prévu).
         </CardDescription>
       </CardHeader>
       <CardContent className="divide-y p-0">
@@ -57,7 +58,11 @@ export function GuaranteesToProcessCard({ onOpen }: { onOpen: (bookingId: string
             </Badge>
             <div className="text-right">
               <p className="font-medium">{formatCents(item.max_amount_cents)}</p>
-              <p className="text-xs text-muted-foreground">jusqu'au {formatDay(item.charge_deadline, "d MMM")}</p>
+              <p className="text-xs text-muted-foreground">
+                {item.auto_charge_at
+                  ? `prélevés automatiquement le ${formatDay(item.auto_charge_at, "d MMM 'à' HH:mm")}`
+                  : `jusqu'au ${formatDay(item.charge_deadline, "d MMM")}`}
+              </p>
             </div>
             <Button size="sm" variant="outline" onClick={() => onOpen(item.booking_id)}>
               Traiter

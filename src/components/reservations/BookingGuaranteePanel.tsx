@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { format, parseISO } from "date-fns";
-import { fr } from "date-fns/locale";
 import { CreditCard, Loader2 } from "lucide-react";
 import {
   AlertDialog,
@@ -17,7 +15,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -27,59 +24,13 @@ import {
   guaranteeErrorMessage,
   parseEurosToCents,
   type GuaranteeDetail,
-  type GuaranteeHistoryItem,
 } from "@/services/bookingGuaranteeService";
+import { formatDateTime, historyLine } from "./guaranteeHistory";
 import { GUARANTEES_TO_PROCESS_KEY, guaranteeDetailKey, guaranteeStatusClassName } from "./guaranteeTexts";
 
 // Empreinte bancaire d'une réservation : état, historique et actions du
 // personnel (API : ib-welloresto-api docs/reservation-empreinte.md §7).
 
-
-const EVENT_LABELS: Record<string, string> = {
-  guarantee_requested: "Carte demandée à la réservation en ligne",
-  guarantee_saved: "Carte enregistrée par le client",
-  guarantee_unavailable: "Réservation confirmée sans carte (paiement indisponible)",
-  guarantee_charge_attempted: "Prélèvement demandé",
-  guarantee_charged: "Frais prélevés",
-  guarantee_charge_failed: "Prélèvement refusé",
-  guarantee_payment_link_sent: "Lien de paiement envoyé",
-  guarantee_released: "Carte libérée",
-  guarantee_expired: "Délai de prélèvement dépassé",
-  guarantee_refund_requested: "Remboursement demandé",
-  guarantee_refunded: "Frais remboursés",
-  guarantee_disputed: "Paiement contesté par le client",
-  guarantee_dispute_closed: "Contestation close",
-  guarantee_receipt_email_failed: "Ticket non envoyé par e-mail",
-  guarantee_late_cancellation: "Annulation tardive",
-};
-
-const SOURCE_LABELS: Record<string, string> = {
-  pos: "depuis la caisse",
-  backoffice: "depuis le back-office",
-  // Événements du client : le libellé le dit déjà.
-  public: "",
-  system: "automatiquement",
-  sms: "par SMS",
-};
-
-const formatDateTime = (value?: string): string => {
-  if (!value) return "-";
-  const parsed = parseISO(value);
-  return Number.isNaN(parsed.getTime()) ? "-" : format(parsed, "dd/MM/yyyy 'à' HH:mm", { locale: fr });
-};
-
-function historyLine(item: GuaranteeHistoryItem): string {
-  const label = EVENT_LABELS[item.event_type] ?? item.event_type;
-  const amount = typeof item.metadata?.amount_cents === "number" ? ` ${formatCents(item.metadata.amount_cents)}` : "";
-  const channel =
-    item.event_type === "guarantee_payment_link_sent" && typeof item.metadata?.channel === "string"
-      ? item.metadata.channel === "sms"
-        ? " par SMS"
-        : " par e-mail"
-      : "";
-  const source = item.source && SOURCE_LABELS[item.source] ? ` ${SOURCE_LABELS[item.source]}` : "";
-  return `${label}${amount}${channel}${source}`;
-}
 
 type PendingAction =
   | { kind: "charge"; cents: number }
@@ -109,9 +60,9 @@ export function GuaranteeDetailView({ bookingId, detail }: { bookingId: string; 
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const g = detail.guarantee;
+  const planned = Boolean(detail.auto_charge_at);
   const [amount, setAmount] = useState(() => (detail.max_amount_cents / 100).toFixed(2).replace(".", ","));
   const [refundAmount, setRefundAmount] = useState(() => (detail.refundable_cents / 100).toFixed(2).replace(".", ","));
-  const [channel, setChannel] = useState<"email" | "sms">("email");
   const [pending, setPending] = useState<PendingAction>(null);
 
   useEffect(() => {
@@ -149,11 +100,11 @@ export function GuaranteeDetailView({ bookingId, detail }: { bookingId: string; 
   });
 
   const link = useMutation({
-    mutationFn: (cents: number) => bookingGuaranteeService.sendPaymentLink(bookingId, cents, channel),
+    mutationFn: (cents: number) => bookingGuaranteeService.sendPaymentLink(bookingId, cents),
     onSuccess: (res) => {
       toast({
         title: "Lien de paiement envoyé",
-        description: `Le client a jusqu'au ${formatDateTime(res.expires_at)} pour régler.`,
+        description: `Le client a reçu le lien par e-mail et a jusqu'au ${formatDateTime(res.expires_at)} pour régler.`,
       });
       refresh();
     },
@@ -163,7 +114,10 @@ export function GuaranteeDetailView({ bookingId, detail }: { bookingId: string; 
   const release = useMutation({
     mutationFn: () => bookingGuaranteeService.release(bookingId),
     onSuccess: () => {
-      toast({ title: "Carte libérée", description: "Plus aucun frais ne pourra être prélevé." });
+      toast({
+        title: planned ? "Prélèvement annulé" : "Carte libérée",
+        description: "Plus aucun frais ne pourra être prélevé.",
+      });
       refresh();
     },
     onError: fail("Libération impossible"),
@@ -244,6 +198,14 @@ export function GuaranteeDetailView({ bookingId, detail }: { bookingId: string; 
             <dd className="font-medium">Tardive</dd>
           </div>
         )}
+        {planned && (
+          <div data-testid="guarantee-auto-charge-at">
+            <dt className="text-xs uppercase text-muted-foreground">Prélèvement automatique</dt>
+            <dd className="font-medium">
+              Le {formatDateTime(detail.auto_charge_at)} ({formatCents(detail.max_amount_cents)})
+            </dd>
+          </div>
+        )}
       </dl>
 
       {g.policy_text && <p className="text-xs text-muted-foreground">Conditions acceptées : {g.policy_text}</p>}
@@ -283,25 +245,14 @@ export function GuaranteeDetailView({ bookingId, detail }: { bookingId: string; 
               </Button>
             )}
             {detail.can_send_link && (
-              <>
-                <Select value={channel} onValueChange={(v) => setChannel(v as "email" | "sms")}>
-                  <SelectTrigger className="w-[130px]" aria-label="Envoi du lien">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="email">Par e-mail</SelectItem>
-                    <SelectItem value="sms">Par SMS</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button
-                  variant="outline"
-                  disabled={!amountValid || busy}
-                  onClick={() => amountCents && link.mutate(amountCents)}
-                >
-                  {link.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Envoyer un lien de paiement
-                </Button>
-              </>
+              <Button
+                variant="outline"
+                disabled={!amountValid || busy}
+                onClick={() => amountCents && link.mutate(amountCents)}
+              >
+                {link.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Envoyer un lien de paiement par e-mail
+              </Button>
             )}
           </div>
         </div>
@@ -338,7 +289,7 @@ export function GuaranteeDetailView({ bookingId, detail }: { bookingId: string; 
       {detail.can_release && (
         <Button variant="ghost" className="text-muted-foreground" disabled={busy} onClick={() => setPending({ kind: "release" })}>
           {release.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Libérer la carte
+          {planned ? "Annuler le prélèvement" : "Libérer la carte"}
         </Button>
       )}
 
@@ -362,13 +313,16 @@ export function GuaranteeDetailView({ bookingId, detail }: { bookingId: string; 
             <AlertDialogTitle>
               {pending?.kind === "charge" && `Prélever ${formatCents(pending.cents)} ?`}
               {pending?.kind === "refund" && `Rembourser ${formatCents(pending.cents)} ?`}
-              {pending?.kind === "release" && "Libérer la carte ?"}
+              {pending?.kind === "release" && (planned ? "Annuler le prélèvement ?" : "Libérer la carte ?")}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pending?.kind === "charge" &&
                 `${detail.fee_label ?? "Les frais"} seront prélevés sur ${card}. Le client recevra son ticket par e-mail.`}
               {pending?.kind === "refund" && "Le remboursement part sur la carte du client ; un avoir est créé."}
-              {pending?.kind === "release" && "Plus aucun frais ne pourra être prélevé sur cette réservation."}
+              {pending?.kind === "release" &&
+                (planned
+                  ? "Le prélèvement automatique n'aura pas lieu et la carte est libérée : plus aucun frais ne pourra être prélevé sur cette réservation."
+                  : "Plus aucun frais ne pourra être prélevé sur cette réservation.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
