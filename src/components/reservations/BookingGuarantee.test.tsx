@@ -134,13 +134,14 @@ const detail = (overrides: Partial<GuaranteeDetail> = {}): GuaranteeDetail => ({
 });
 
 describe('GuaranteeDetailView', () => {
-  it('absence : prélever (au plus le montant prévu) et libérer', () => {
+  it('absence : prélever les frais prévus (sans saisie) et libérer', () => {
     const html = wrap(<GuaranteeDetailView bookingId="42" detail={detail()} />);
     expect(html).toContain('Visa •••• 4242');
     expect(html).toContain('80,00 €');
     expect(html).toContain('(20,00 € × 4)');
-    expect(html).toContain('Frais de non-présentation (au plus 80,00 €)');
-    expect(html).toContain('Prélever');
+    expect(html).toContain('Frais de non-présentation : <span class="font-medium">80,00 €</span>');
+    expect(html).toContain('Prélever 80,00 €');
+    expect(html).not.toContain('id="guarantee-charge-amount"');
     expect(html).toContain('Libérer la carte');
     expect(html).not.toContain('Envoyer un lien de paiement');
     expect(html).not.toContain('Rembourser');

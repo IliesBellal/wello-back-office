@@ -33,7 +33,8 @@ import { GUARANTEES_TO_PROCESS_KEY, guaranteeDetailKey, guaranteeStatusClassName
 
 
 type PendingAction =
-  | { kind: "charge"; cents: number }
+  | { kind: "charge" }
+  | { kind: "link" }
   | { kind: "release" }
   | { kind: "refund"; cents: number }
   | null;
@@ -61,14 +62,12 @@ export function GuaranteeDetailView({ bookingId, detail }: { bookingId: string; 
   const queryClient = useQueryClient();
   const g = detail.guarantee;
   const planned = Boolean(detail.auto_charge_at);
-  const [amount, setAmount] = useState(() => (detail.max_amount_cents / 100).toFixed(2).replace(".", ","));
   const [refundAmount, setRefundAmount] = useState(() => (detail.refundable_cents / 100).toFixed(2).replace(".", ","));
   const [pending, setPending] = useState<PendingAction>(null);
 
   useEffect(() => {
-    setAmount((detail.max_amount_cents / 100).toFixed(2).replace(".", ","));
     setRefundAmount((detail.refundable_cents / 100).toFixed(2).replace(".", ","));
-  }, [detail.max_amount_cents, detail.refundable_cents]);
+  }, [detail.refundable_cents]);
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: guaranteeDetailKey(bookingId) });
@@ -133,15 +132,17 @@ export function GuaranteeDetailView({ bookingId, detail }: { bookingId: string; 
   });
 
   const busy = charge.isPending || link.isPending || release.isPending || refund.isPending;
-  const amountCents = parseEurosToCents(amount);
-  const amountValid = amountCents !== null && amountCents >= 1 && amountCents <= detail.max_amount_cents;
+  // Les frais prélevés sont toujours ceux des réglages (montant non
+  // modifiable) ; seul le remboursement garde un montant libre.
+  const fees = detail.max_amount_cents;
   const refundCents = parseEurosToCents(refundAmount);
   const refundValid = refundCents !== null && refundCents >= 1 && refundCents <= detail.refundable_cents;
   const card = detail.card ? `la carte ${detail.card}` : "la carte du client";
 
   const confirm = () => {
     if (!pending) return;
-    if (pending.kind === "charge") charge.mutate(pending.cents);
+    if (pending.kind === "charge") charge.mutate(fees);
+    if (pending.kind === "link") link.mutate(fees);
     if (pending.kind === "release") release.mutate();
     if (pending.kind === "refund") refund.mutate(pending.cents);
     setPending(null);
@@ -212,44 +213,18 @@ export function GuaranteeDetailView({ bookingId, detail }: { bookingId: string; 
 
       {(detail.can_charge || detail.can_send_link) && (
         <div className="space-y-3 rounded-md bg-muted/40 p-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="guarantee-charge-amount">
-              {detail.fee_label ?? "Frais"} (au plus {formatCents(detail.max_amount_cents)})
-            </Label>
-            <div className="relative max-w-[200px]">
-              <Input
-                id="guarantee-charge-amount"
-                inputMode="decimal"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                className="pr-8"
-              />
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-                €
-              </span>
-            </div>
-            {!amountValid && (
-              <p className="text-xs text-destructive">
-                Montant entre 0,01 € et {formatCents(detail.max_amount_cents)}.
-              </p>
-            )}
-          </div>
+          <p className="text-sm" data-testid="guarantee-fees">
+            {detail.fee_label ?? "Frais"} : <span className="font-medium">{formatCents(fees)}</span>
+          </p>
           <div className="flex flex-wrap items-center gap-2">
             {detail.can_charge && (
-              <Button
-                disabled={!amountValid || busy}
-                onClick={() => amountCents && setPending({ kind: "charge", cents: amountCents })}
-              >
+              <Button disabled={busy} onClick={() => setPending({ kind: "charge" })}>
                 {charge.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Prélever
+                Prélever {formatCents(fees)}
               </Button>
             )}
             {detail.can_send_link && (
-              <Button
-                variant="outline"
-                disabled={!amountValid || busy}
-                onClick={() => amountCents && link.mutate(amountCents)}
-              >
+              <Button variant="outline" disabled={busy} onClick={() => setPending({ kind: "link" })}>
                 {link.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Envoyer un lien de paiement par e-mail
               </Button>
@@ -311,13 +286,16 @@ export function GuaranteeDetailView({ bookingId, detail }: { bookingId: string; 
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {pending?.kind === "charge" && `Prélever ${formatCents(pending.cents)} ?`}
+              {pending?.kind === "charge" && `Prélever ${formatCents(fees)} ?`}
+              {pending?.kind === "link" && "Envoyer un lien de paiement ?"}
               {pending?.kind === "refund" && `Rembourser ${formatCents(pending.cents)} ?`}
               {pending?.kind === "release" && (planned ? "Annuler le prélèvement ?" : "Libérer la carte ?")}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pending?.kind === "charge" &&
                 `${detail.fee_label ?? "Les frais"} seront prélevés sur ${card}. Le client recevra son ticket par e-mail.`}
+              {pending?.kind === "link" &&
+                `Le client recevra par e-mail un lien pour régler ${formatCents(fees)} lui-même, en validant auprès de sa banque.`}
               {pending?.kind === "refund" && "Le remboursement part sur la carte du client ; un avoir est créé."}
               {pending?.kind === "release" &&
                 (planned
