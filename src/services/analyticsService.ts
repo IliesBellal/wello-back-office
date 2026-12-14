@@ -690,6 +690,53 @@ export interface KioskAnalyticsResponse {
   }[];
 }
 
+// Réservation (onglet Réservation) : réservations du périmètre par date du
+// repas, et mesure d'audience anonyme du parcours en ligne et du widget par
+// date de la demande — POST /analytics/bookings, reports.sales.read
+// (ib-welloresto-api docs/reservation-widget.md §7.3, docs/mesure-audience.md
+// R1 à R5). L'audience n'est mesurée que depuis audience_since.
+export interface BookingAnalyticsFunnel {
+  /** widget (parcours dans le widget) ou web (site de réservation ouvert directement) */
+  channel: string;
+  widget_loads: number;
+  widget_opens: number;
+  form_views: number;
+  slots_views: number;
+  slot_selected: number;
+  details_views: number;
+  guarantee_views: number;
+  bookings: number;
+}
+
+export interface BookingCountRow {
+  key: string;
+  bookings: number;
+  covers: number;
+}
+
+export interface BookingAnalyticsResponse {
+  scope: { merchant_ids: string[]; group_by: string };
+  audience_since: string | null;
+  totals: {
+    bookings: number;
+    covers: number;
+    past_bookings: number;
+    no_shows: number;
+    /** 0 à 1 : absences ÷ réservations passées qui devaient venir */
+    no_show_rate: number;
+    cancellations: number;
+    late_cancellations: number;
+    guarantee_charged_cents: number;
+  };
+  funnel: BookingAnalyticsFunnel[];
+  channels: BookingCountRow[];
+  sources: BookingCountRow[];
+  hosts: BookingCountRow[];
+  statuses: BookingCountRow[];
+  daily: { date: string; bookings: number; covers: number }[];
+  by_merchant: { merchant_id: string; bookings: number; covers: number; no_shows: number; widget_bookings: number }[];
+}
+
 export interface UpsellPeriodTotals {
   from: string;
   to: string;
@@ -2141,6 +2188,65 @@ class AnalyticsService {
       }),
       async () => {
         const response = await apiClient.post<{ id: string; data: KioskAnalyticsResponse }>("/analytics/kiosk", {
+          date_from: dateFrom,
+          date_to: dateTo,
+          merchant_ids: merchantIds && merchantIds.length > 0 ? merchantIds : undefined,
+        });
+        return response.data;
+      }
+    );
+  }
+
+  /**
+   * Onglet Réservation : réservations, absences, canaux et mesure d'audience
+   * du parcours en ligne et du widget (POST /analytics/bookings).
+   */
+  async getBookingAnalytics(
+    startDate: string | Date,
+    endDate: string | Date,
+    merchantIds?: string[]
+  ): Promise<BookingAnalyticsResponse> {
+    const dateFrom = toLocalDateString(startDate);
+    const dateTo = toLocalDateString(endDate);
+    return withMock<BookingAnalyticsResponse>(
+      () => ({
+        scope: { merchant_ids: ["mock"], group_by: "none" },
+        audience_since: dateFrom,
+        totals: {
+          bookings: 186,
+          covers: 512,
+          past_bookings: 150,
+          no_shows: 6,
+          no_show_rate: 0.04,
+          cancellations: 14,
+          late_cancellations: 3,
+          guarantee_charged_cents: 4500,
+        },
+        funnel: [
+          { channel: "widget", widget_loads: 4200, widget_opens: 610, form_views: 600, slots_views: 420, slot_selected: 260, details_views: 210, guarantee_views: 0, bookings: 158 },
+          { channel: "web", widget_loads: 0, widget_opens: 0, form_views: 300, slots_views: 210, slot_selected: 120, details_views: 96, guarantee_views: 0, bookings: 72 },
+        ],
+        channels: [
+          { key: "widget", bookings: 98, covers: 270 },
+          { key: "web", bookings: 44, covers: 120 },
+          { key: "staff", bookings: 44, covers: 122 },
+        ],
+        sources: [
+          { key: "direct", bookings: 120, covers: 330 },
+          { key: "instagram", bookings: 22, covers: 60 },
+        ],
+        hosts: [{ key: "www.mon-restaurant.fr", bookings: 98, covers: 270 }],
+        statuses: [
+          { key: "completed", bookings: 140, covers: 390 },
+          { key: "confirmed", bookings: 26, covers: 70 },
+          { key: "cancelled", bookings: 14, covers: 40 },
+          { key: "no_show", bookings: 6, covers: 12 },
+        ],
+        daily: [],
+        by_merchant: [],
+      }),
+      async () => {
+        const response = await apiClient.post<{ id: string; data: BookingAnalyticsResponse }>("/analytics/bookings", {
           date_from: dateFrom,
           date_to: dateTo,
           merchant_ids: merchantIds && merchantIds.length > 0 ? merchantIds : undefined,

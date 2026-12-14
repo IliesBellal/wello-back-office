@@ -25,6 +25,7 @@ import { qk } from "@/lib/queryKeys";
 import { BookingGuaranteePanel } from "@/components/reservations/BookingGuaranteePanel";
 import { GuaranteesToProcessCard } from "@/components/reservations/GuaranteesToProcessCard";
 import { GuaranteeListBadge } from "@/components/reservations/GuaranteeListBadge";
+import { bookingSourceClassName, bookingSourceLabel } from "@/components/reservations/bookingSourceLabels";
 import {
   acceptBooking,
   assignBookingLocations,
@@ -61,6 +62,7 @@ const SOURCE_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "all", label: "Toutes" },
   { value: "staff", label: "Staff" },
   { value: "web", label: "Web" },
+  { value: "widget", label: "Widget" },
 ];
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
@@ -89,19 +91,8 @@ const statusClassName = (status: ReservationStatus): string => {
   return "bg-rose-100 text-rose-800 border-transparent";
 };
 
-const sourceLabel = (source: string): string => {
-  const key = source.toLowerCase();
-  if (key === "staff") return "Staff";
-  if (key === "web") return "Web";
-  return source;
-};
-
-const sourceClassName = (source: string): string => {
-  const key = source.toLowerCase();
-  if (key === "staff") return "bg-slate-100 text-slate-700 border-transparent";
-  if (key === "web") return "bg-indigo-100 text-indigo-800 border-transparent";
-  return "bg-zinc-100 text-zinc-700 border-transparent";
-};
+const sourceLabel = bookingSourceLabel;
+const sourceClassName = bookingSourceClassName;
 
 const formatReservationDate = (value: string): string => {
   const parsed = parseISO(value);

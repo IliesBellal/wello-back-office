@@ -32,11 +32,13 @@ import { ClientsAnalyticsTab } from '@/components/analytics/ClientsAnalyticsTab'
 import { DiscountsAnalyticsTab } from '@/components/analytics/DiscountsAnalyticsTab';
 import { ScanNOrderAnalyticsTab } from '@/components/analytics/ScanNOrderAnalyticsTab';
 import { KioskAnalyticsTab } from '@/components/analytics/KioskAnalyticsTab';
+import { BookingAnalyticsTab } from '@/components/analytics/BookingAnalyticsTab';
+import { hasModuleAccess } from '@/lib/moduleAccess';
 import { AdvancedDatePicker } from '@/components/shared/AdvancedDatePicker';
 import { TabSystem } from '@/components/shared/TabSystem';
 import { toast } from 'sonner';
 
-type TabType = 'ca' | 'commandes' | 'produits' | 'options' | 'annulations' | 'upsell' | 'remises' | 'clients' | 'scannorder' | 'borne' | 'paiements' | 'tva';
+type TabType = 'ca' | 'commandes' | 'produits' | 'options' | 'annulations' | 'upsell' | 'remises' | 'clients' | 'scannorder' | 'borne' | 'reservation' | 'paiements' | 'tva';
 
 // Onglets dont l'endpoint accepte le filtre canal × type de commande
 // (OrderFilterRequest, internal/modules/analytics/order_filter.go). Ailleurs
@@ -48,7 +50,7 @@ interface DateRange {
   to: Date;
 }
 
-const TABS: readonly TabType[] = ['ca', 'commandes', 'produits', 'options', 'annulations', 'upsell', 'remises', 'clients', 'scannorder', 'borne', 'paiements', 'tva'];
+const TABS: readonly TabType[] = ['ca', 'commandes', 'produits', 'options', 'annulations', 'upsell', 'remises', 'clients', 'scannorder', 'borne', 'reservation', 'paiements', 'tva'];
 const isTab = (v: string | null): v is TabType => !!v && (TABS as readonly string[]).includes(v);
 
 export const DashboardAnalysis = () => {
@@ -158,6 +160,8 @@ const DashboardAnalysisContent = () => {
     merchantsById,
   };
 
+  const bookingsActive = hasModuleAccess(authData, 'bookings');
+
   const renderTabContent = () => {
     switch (activeTab) {
       case 'ca':
@@ -180,6 +184,8 @@ const DashboardAnalysisContent = () => {
         return <ScanNOrderAnalyticsTab dateRange={dateRange} {...scopeProps} />;
       case 'borne':
         return <KioskAnalyticsTab dateRange={dateRange} {...scopeProps} />;
+      case 'reservation':
+        return bookingsActive ? <BookingAnalyticsTab dateRange={dateRange} {...scopeProps} /> : null;
       case 'paiements':
         return <PaymentsAnalyticsTab dateRange={dateRange} {...scopeProps} />;
       case 'tva':
@@ -200,6 +206,8 @@ const DashboardAnalysisContent = () => {
     { id: 'clients', label: 'Clients' },
     { id: 'scannorder', label: 'ScanNOrder' },
     { id: 'borne', label: 'Borne' },
+    // Réservation lot F : affiché si le module Réservations est actif
+    ...(bookingsActive ? [{ id: 'reservation', label: 'Réservation' }] : []),
     { id: 'paiements', label: 'Règlements' },
     { id: 'tva', label: 'TVA' },
   ];

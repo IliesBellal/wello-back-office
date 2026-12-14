@@ -65,6 +65,7 @@ import HacCPActivity from './pages/haccp/Activity';
 import HacCPSettings from './pages/haccp/Settings';
 import ReservationsListPage from './pages/reservations/List';
 import ReservationsSettingsPage from './pages/reservations/Settings';
+import ReservationsWidgetPage from './pages/reservations/Widget';
 import KiosksPage from './pages/kiosks/KiosksPage';
 import KioskSettingsPage from './pages/kiosks/KioskSettingsPage';
 import CdsDisplaysPage from './pages/cds/CdsDisplaysPage';
@@ -116,6 +117,7 @@ const App = () => (
               <Route path="/locations" element={<ProtectedRoute accessCheck={(authData) => checkPermission(authData, 'seating_plan.manage')}><Locations /></ProtectedRoute>} />
               <Route path="/reservations/list" element={<ProtectedRoute requiredModule="bookings"><ReservationsListPage /></ProtectedRoute>} />
               <Route path="/reservations/settings" element={<ProtectedRoute requiredModule="bookings" accessCheck={(authData) => checkPermission(authData, 'bookings.manage')}><ReservationsSettingsPage /></ProtectedRoute>} />
+              <Route path="/reservations/widget" element={<ProtectedRoute requiredModule="bookings" accessCheck={(authData) => checkPermission(authData, 'bookings.manage')}><ReservationsWidgetPage /></ProtectedRoute>} />
               <Route path="/customers/list" element={<ProtectedRoute><CustomersList /></ProtectedRoute>} />
               <Route path="/customers/loyalty-programs" element={<ProtectedRoute><LoyaltyPrograms /></ProtectedRoute>} />
               <Route path="/customers/accounts" element={<ProtectedRoute><CustomerAccounts /></ProtectedRoute>} />

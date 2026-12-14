@@ -428,6 +428,7 @@ const NAV_INTENTS: SeedIntent[] = [
     [['liste des reservations', 2], ['reservations en attente', 2.4], ['reservations a confirmer', 2.4], ['reservations confirmees', 2.4], ['reservations annulees', 2.4], ['reservations refusees', 2.4]],
   ),
   nav('reservations-settings', [], [['parametres des reservations', 2], ['reglages reservations', 2]]),
+  nav('reservations-widget', ['widget'], [['widget de reservation', 2.4], ['bouton reserver', 2], ['reservation sur mon site', 2.4]]),
   nav('customers-list', ['clients', ['clientele', 2], 'fichier'], [['fichier client', 2], ['liste clients', 2], ['mes clients', 3], ['tous les clients', 3], ['nos clients', 3]]),
   nav('loyalty-programs', ['fidelite', 'fidelisation', 'points', 'cagnotte'], [['programme de fidelite', 2], ['carte de fidelite', 2]]),
   nav('equipiers', ['equipiers', 'salaries', 'employes', 'personnel', 'staff', 'collaborateurs']),

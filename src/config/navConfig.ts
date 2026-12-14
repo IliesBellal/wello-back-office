@@ -29,6 +29,7 @@ import {
   ArrowLeftRight,
   ShieldCheck,
   ClipboardList,
+  AppWindow,
   Home,
   ShoppingBag,
   UsersRound,
@@ -226,6 +227,15 @@ export const NAV_ITEMS: NavItem[] = [
         // RBAC lot 10 : matches reservations/Settings.tsx's self-gate. Only
         // the settings sub-item — the reservations list stays open to
         // anyone with the bookings module, unaffected by this permission.
+        visibilityCheck: (authData) => checkPermission(authData, 'bookings.manage'),
+      },
+      {
+        // Réservation lot F : widget pour le site du restaurant
+        id: 'reservations-widget',
+        title: 'Widget',
+        icon: AppWindow,
+        href: '/reservations/widget',
+        requiredModule: 'bookings',
         visibilityCheck: (authData) => checkPermission(authData, 'bookings.manage'),
       },
     ],

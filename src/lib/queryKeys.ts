@@ -209,6 +209,7 @@ export const qk = {
     hours: ["reservations", "hours"] as const,
     deletionReasons: ["reservations", "deletion-reasons"] as const,
     availability: (date: string) => ["reservations", "availability", date] as const,
+    widget: ["reservations", "widget"] as const,
   },
 
   // ─── Customers ──────────────────────────────────────────

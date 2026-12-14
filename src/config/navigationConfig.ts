@@ -28,6 +28,7 @@ import {
   ArrowLeftRight,
   ShieldCheck,
   ClipboardList,
+  AppWindow,
   UsersRound,
   CalendarDays,
 } from 'lucide-react';
@@ -168,6 +169,13 @@ export const navigationConfig: NavigationItem[] = [
         label: 'Paramètres',
         icon: Settings,
         path: '/reservations/settings',
+        requiredModule: 'bookings',
+      },
+      {
+        id: 'reservations-widget',
+        label: 'Widget',
+        icon: AppWindow,
+        path: '/reservations/widget',
         requiredModule: 'bookings',
       },
     ],
