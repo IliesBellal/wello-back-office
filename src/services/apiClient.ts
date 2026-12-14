@@ -1,9 +1,11 @@
 import { toast } from "@/hooks/use-toast";
 import { getStoredAuthToken } from "@/types/auth";
+import { resolveApiBaseUrl } from "@/config/apiBaseUrl";
 
 // ============= Configuration =============
 export const USE_MOCK_DATA = import.meta.env.VITE_USE_MOCK === 'true';
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "https://welloresto-api-prod.onrender.com";
+/** Seule adresse de l'API du back-office : ne jamais la recopier ailleurs. */
+export const API_BASE_URL = resolveApiBaseUrl(import.meta.env);
 export const ENABLE_LOGS = import.meta.env.VITE_ENABLE_LOGS === 'true';
 
 

@@ -1,4 +1,4 @@
-import { apiClient } from './apiClient';
+import { apiClient, API_BASE_URL } from './apiClient';
 import { getStoredAuthToken } from '@/types/auth';
 import { toLocalDateString } from '@/utils/apiDate';
 
@@ -111,7 +111,6 @@ export const exportVATCSV = async (
   // Dates de calendrier locales, cf. calculateVAT.
   const startDateLocal = toLocalDateString(startDate);
   const endDateLocal = toLocalDateString(endDate);
-  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "https://welloresto-api-prod.onrender.com";
   const authToken = getStoredAuthToken();
 
   const response = await fetch(

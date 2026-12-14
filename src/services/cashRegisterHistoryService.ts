@@ -1,4 +1,4 @@
-import { apiClient, withMock, logAPI, WelloApiResponse } from '@/services/apiClient';
+import { apiClient, withMock, logAPI, WelloApiResponse, API_BASE_URL } from '@/services/apiClient';
 import { getStoredAuthToken } from '@/types/auth';
 import { toUTCDateString } from '@/utils/apiDate';
 import type { ClosingMode } from '@/services/financialReportsService';
@@ -411,7 +411,7 @@ export const exportRegisterPDF = async (registerId: string): Promise<void> => {
     },
     async () => {
       const response = await fetch(
-        `${import.meta.env.VITE_API_BASE_URL || 'https://api.example.com'}/accounting/registers/${registerId}/export-pdf`,
+        `${API_BASE_URL}/accounting/registers/${registerId}/export-pdf`,
         {
           method: 'POST',
           headers: {
@@ -479,7 +479,7 @@ export const exportRegistersPDF = async (
     },
     async () => {
       const response = await fetch(
-        `${import.meta.env.VITE_API_BASE_URL || 'https://api.example.com'}/accounting/registers/export-pdf`,
+        `${API_BASE_URL}/accounting/registers/export-pdf`,
         {
           method: 'POST',
           headers: {

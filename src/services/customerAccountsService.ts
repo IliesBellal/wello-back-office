@@ -1,4 +1,4 @@
-import { apiClient, type WelloApiResponse } from "@/services/apiClient";
+import { apiClient, API_BASE_URL, type WelloApiResponse } from "@/services/apiClient";
 import { getStoredAuthToken } from "@/types/auth";
 
 // Compte client : avance et ardoise (ib-welloresto-api docs/customer-accounts.md).
@@ -177,7 +177,7 @@ export const downloadCustomerAccountStatement = async (
 ): Promise<void> => {
   const query = new URLSearchParams({ from, to }).toString();
   const response = await fetch(
-    `${import.meta.env.VITE_API_BASE_URL || ""}/customer-accounts/${customerId}/statement?${query}`,
+    `${API_BASE_URL}/customer-accounts/${customerId}/statement?${query}`,
     { headers: { Authorization: `Bearer ${getStoredAuthToken() || ""}` } },
   );
   if (!response.ok) {

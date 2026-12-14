@@ -29,7 +29,7 @@ cp .env.example .env.staging
 
 Modifiez avec vos valeurs staging:
 ```env
-VITE_API_BASE_URL=https://api-staging.youromain.com
+VITE_API_BASE_URL=https://welloresto-api-staging.onrender.com
 VITE_USE_MOCK=false
 VITE_ENABLE_LOGS=true
 ```
@@ -43,7 +43,7 @@ cp .env.example .env.production
 
 Modifiez avec vos valeurs production:
 ```env
-VITE_API_BASE_URL=https://api.youromain.com
+VITE_API_BASE_URL=https://welloresto-api-prod.onrender.com
 VITE_USE_MOCK=false
 VITE_ENABLE_LOGS=true
 ```
@@ -52,7 +52,7 @@ VITE_ENABLE_LOGS=true
 
 | Variable | Type | Description | Valeur par défaut |
 |----------|------|-------------|-------------------|
-| `VITE_API_BASE_URL` | URL | URL de base de l'API backend | `https://ib-welloresto-api.onrender.com` |
+| `VITE_API_BASE_URL` | URL | URL de base de l'API backend | sans valeur : API staging en développement (`vite dev`, tests), API prod seulement pour un build de production — voir `src/config/apiBaseUrl.ts` |
 | `VITE_USE_MOCK` | Booléen | Utiliser des données simulées pour les tests | `false` |
 | `VITE_ENABLE_LOGS` | Booléen | Activer les logs détaillés des requêtes API | `true` |
 

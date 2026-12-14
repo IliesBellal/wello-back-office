@@ -19,7 +19,7 @@ async function sendMenuImage<T>(endpoint: string, image: ImageInput): Promise<T>
     headers['Content-Type'] = 'application/json';
   }
 
-  const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || "https://welloresto-api-prod.onrender.com"}${endpoint}`, {
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     method: 'PUT',
     headers,
     body: body instanceof FormData ? body : JSON.stringify(body),
