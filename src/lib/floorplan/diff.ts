@@ -17,7 +17,7 @@ import { isTempId } from './types';
 const TOLERANCE = 0.05;
 const near = (a: number, b: number): boolean => Math.abs(a - b) < TOLERANCE;
 
-const NO_ATTRIBUTES: TableAttributes = { pmr: false, terrace: false, vip: false, window: false };
+const NO_ATTRIBUTES: TableAttributes = { pmr: false, terrace: false, vip: false, window: false, walk_in_only: false };
 const attributesOf = (location: Location): TableAttributes => ({ ...NO_ATTRIBUTES, ...(location.attributes ?? {}) });
 
 // --- Format fil ---------------------------------------------------------------

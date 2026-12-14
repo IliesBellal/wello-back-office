@@ -19,6 +19,8 @@ export interface TableAttributes {
   terrace: boolean;
   vip: boolean;
   window: boolean;
+  /** Réservée au passage : jamais proposée aux réservations en ligne (le personnel peut toujours y placer une réservation). */
+  walk_in_only?: boolean;
 }
 
 export interface LocationBooking {

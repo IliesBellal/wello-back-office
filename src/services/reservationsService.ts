@@ -71,6 +71,8 @@ export interface BookingListItemApi {
   assigned_tables: string[];
   /** Empreinte bancaire (absente sans empreinte). */
   guarantee_status?: string;
+  /** Placement automatique par table : confirmée mais sans table, à placer par l'équipe. */
+  needs_placement?: boolean;
 }
 
 export interface BookingLocation {
@@ -78,6 +80,8 @@ export interface BookingLocation {
   location_id: string;
   location_name: string;
   location_desc: string;
+  /** "auto" : placée par le placement automatique ; "staff" : par l'équipe. */
+  assigned_by?: string;
 }
 
 export interface BookingCustomer {
@@ -104,6 +108,21 @@ export interface BookingDetail {
   end_date: string;
   locations: BookingLocation[];
   customer: BookingCustomer;
+  /** Placement automatique par table : aucune table libre n'a pu être attribuée. */
+  needs_placement?: boolean;
+  /** Tables que proposerait le placement automatique (réservation sans table ou à placer). */
+  suggested_location_ids?: string[];
+}
+
+export type TableMode = "covers" | "tables";
+
+/** Le plan de salle permet-il le placement automatique par table ? */
+export interface TableModeReadiness {
+  ready: boolean;
+  active_tables_with_seats: number;
+  combinations: number;
+  /** unavailable | no_tables | too_many_tables */
+  reasons: string[];
 }
 
 export interface BookingSettings {
@@ -129,6 +148,11 @@ export interface BookingSettings {
   duration_rules: BookingDurationRule[];
   capacity_warning: boolean;
   physical_capacity: number;
+  /** "covers" (par défaut) : capacité en couverts ; "tables" : placement automatique par table. */
+  table_mode?: TableMode;
+  table_mode_readiness?: TableModeReadiness;
+  /** Seulement en réponse à l'activation : réservations à venir marquées « à placer ». */
+  table_mode_activation?: { needs_placement: number };
 }
 
 export interface PutBookingSettingsRequest {
@@ -151,6 +175,8 @@ export interface PutBookingSettingsRequest {
   waitlist_enabled: boolean;
   waitlist_max_size: number;
   waitlist_slot_expiry_minutes: number;
+  /** Absent : inchangé. */
+  table_mode?: TableMode;
 }
 
 export interface BookingDurationRule {
@@ -410,6 +436,42 @@ export const getBookingSettings = async (): Promise<BookingSettings> => {
 
 export const putBookingSettings = async (payload: PutBookingSettingsRequest): Promise<BookingSettings> => {
   const response = await apiClient.put<WelloApiResponse<Record<string, unknown>>>(`${BOOKINGS_BASE}/settings`, payload);
+  const data = unwrapBookingsData<Record<string, unknown>>(response);
+  return ((data.settings as BookingSettings | undefined) ?? (data as unknown as BookingSettings));
+};
+
+/**
+ * Change le mode de placement (« Placement automatique par table »). Le PUT des
+ * réglages attend tous les réglages : ceux en cours sont renvoyés tels quels.
+ * Refus de l'API (plan pas prêt) : message en français dans l'erreur, toast
+ * générique coupé.
+ */
+export const putTableMode = async (current: BookingSettings, mode: TableMode): Promise<BookingSettings> => {
+  const payload: PutBookingSettingsRequest = {
+    enabled: current.enabled,
+    code: current.code,
+    auto_accept_reserve_bookings: current.auto_accept_reserve_bookings,
+    slot_interval_minutes: current.slot_interval_minutes,
+    default_booking_duration: current.default_booking_duration,
+    reserve_maximum_party_size: current.reserve_maximum_party_size,
+    reserve_minimum_party_size: current.reserve_minimum_party_size,
+    last_booking_offset_minutes: current.last_booking_offset_minutes,
+    min_booking_notice_minutes: current.min_booking_notice_minutes,
+    max_booking_horizon_days: current.max_booking_horizon_days,
+    overbooking_percent: current.overbooking_percent,
+    cancelable_by_customer: current.cancelable_by_customer,
+    cancel_booking_limit_offset_hours: current.cancel_booking_limit_offset_hours,
+    pending_expiration_hours: current.pending_expiration_hours,
+    sms_enabled: current.sms_enabled,
+    email_enabled: current.email_enabled,
+    waitlist_enabled: current.waitlist_enabled,
+    waitlist_max_size: current.waitlist_max_size,
+    waitlist_slot_expiry_minutes: current.waitlist_slot_expiry_minutes,
+    table_mode: mode,
+  };
+  const response = await apiClient.put<WelloApiResponse<Record<string, unknown>>>(`${BOOKINGS_BASE}/settings`, payload, {
+    suppressErrorToast: true,
+  });
   const data = unwrapBookingsData<Record<string, unknown>>(response);
   return ((data.settings as BookingSettings | undefined) ?? (data as unknown as BookingSettings));
 };

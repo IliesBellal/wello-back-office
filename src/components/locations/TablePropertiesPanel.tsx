@@ -19,7 +19,7 @@ import { PropertiesShell } from './PropertiesShell';
 
 const DEFAULT_ATTRIBUTES: TableAttributes = { pmr: false, terrace: false, vip: false, window: false };
 
-const ATTRIBUTE_OPTIONS: { key: keyof TableAttributes; icon: string; label: string }[] = [
+const ATTRIBUTE_OPTIONS: { key: Exclude<keyof TableAttributes, 'walk_in_only'>; icon: string; label: string }[] = [
   { key: 'pmr', icon: '♿', label: 'PMR' },
   { key: 'terrace', icon: '🌿', label: 'Terrasse' },
   { key: 'vip', icon: '⭐', label: 'VIP' },
@@ -178,6 +178,25 @@ export function TablePropertiesPanel({
             );
           })}
         </div>
+        <label
+          htmlFor="table-attribute-walk-in-only"
+          className="flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 hover:bg-muted/50"
+        >
+          <Checkbox
+            id="table-attribute-walk-in-only"
+            className="mt-0.5"
+            checked={Boolean(location.attributes?.walk_in_only)}
+            onCheckedChange={checked =>
+              onUpdate({ attributes: { ...(location.attributes ?? DEFAULT_ATTRIBUTES), walk_in_only: checked === true } })
+            }
+          />
+          <span className="space-y-0.5">
+            <span className="block text-sm">🚶 Réservée au passage</span>
+            <span className="block text-xs text-muted-foreground">
+              Jamais proposée aux réservations en ligne ; vous pouvez toujours y placer une réservation.
+            </span>
+          </span>
+        </label>
       </div>
 
       <div className="space-y-3">

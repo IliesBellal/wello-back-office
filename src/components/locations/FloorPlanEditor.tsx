@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, PanelLeftClose, PanelLeftOpen, Redo2, RotateCcw, Save, Undo2 } from 'lucide-react';
 import { AreaPropertiesPanel } from './AreaPropertiesPanel';
+import { CombinationPanel } from './CombinationPanel';
+import { CombinationsSection } from './CombinationsSection';
 import { FloorPlanCanvas, type FloorPlanCanvasHandle } from './FloorPlanCanvas';
 import { FloorSelector } from './FloorSelector';
 import { MultiSelectionPanel } from './MultiSelectionPanel';
@@ -22,9 +24,11 @@ import { Button } from '@/components/ui/button';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useFloorPlan } from '@/hooks/useFloorPlan';
 import { useFloorPlanShortcuts } from '@/hooks/useFloorPlanShortcuts';
+import { useTableCombinations } from '@/hooks/useTableCombinations';
 import { alignChanges, alignableEntries, distributeChanges, type AlignMode, type DistributeAxis } from '@/lib/floorplan/align';
+import { combinationLinks, combinationsOfLink, linkKey } from '@/lib/floorplan/combinationLinks';
 import { SELECT_TOOL, type Tool } from '@/lib/floorplan/tools';
-import type { ItemRef } from '@/lib/floorplan/types';
+import { isTempId, type ItemRef } from '@/lib/floorplan/types';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
 
@@ -47,6 +51,28 @@ export function FloorPlanEditor() {
   const { clearSelection, select, update, addTables, addObstacle, addObstacles, addArea } = plan;
 
   useFloorPlanShortcuts({ plan, tool, canvasRef });
+
+  // Combinaisons de tables (réservation) : liens sur le plan, panneau d'un lien, « Combiner ».
+  const combos = useTableCombinations(plan.publishCount);
+  const [showLinks, setShowLinks] = useState(true);
+  const [selectedLink, setSelectedLink] = useState<{ a: string; b: string } | null>(null);
+  const floorCombos = useMemo(
+    () => combos.combinations.filter(c => c.floor_id === plan.activeFloorId),
+    [combos.combinations, plan.activeFloorId]
+  );
+  const links = useMemo(
+    () => (combos.available && showLinks ? combinationLinks(floorCombos, plan.floorLocations) : []),
+    [combos.available, showLinks, floorCombos, plan.floorLocations]
+  );
+  const tableNames = useMemo(
+    () => new Map(plan.state.present.locations.map(l => [l.location_id, l.location_name])),
+    [plan.state.present.locations]
+  );
+  const linkCombos = selectedLink ? combinationsOfLink(combos.combinations, selectedLink.a, selectedLink.b) : [];
+  useEffect(() => {
+    if (plan.selection.length > 0) setSelectedLink(null);
+  }, [plan.selection]);
+  useEffect(() => setSelectedLink(null), [plan.activeFloorId]);
 
   const changeTool = useCallback(
     (next: Tool) => {
@@ -102,6 +128,26 @@ export function FloorPlanEditor() {
     update(refs.map(ref => ({ ref: { kind: 'table' as const, id: ref.id }, patch: { floor_id: floorId } })));
     clearSelection();
   };
+
+  const selectedTableIds = plan.selection.filter(r => r.kind === 'table').map(r => r.id);
+  const combine =
+    combos.available && info.kind === 'multiple' && selectedTableIds.length >= 2 && selectedTableIds.length <= 3
+      ? {
+          busy: combos.busy,
+          disabledReason: selectedTableIds.some(isTempId)
+            ? 'Publiez le plan avant de combiner ces tables.'
+            : new Set(plan.state.present.locations.filter(l => selectedTableIds.includes(l.location_id)).map(l => l.floor_id)).size > 1
+              ? 'Choisissez des tables du même étage.'
+              : null,
+          onCombine: async () => {
+            const created = await combos.create(selectedTableIds);
+            if (created && created.location_ids.length >= 2) {
+              clearSelection();
+              setSelectedLink({ a: created.location_ids[0], b: created.location_ids[1] });
+            }
+          }
+        }
+      : undefined;
 
   const draft = plan.changes;
 
@@ -194,6 +240,26 @@ export function FloorPlanEditor() {
               <ToolBar tool={tool} disabled={!canEdit} onToolChange={changeTool} />
             </div>
 
+            {combos.available && !combos.isLoading && canEdit && (
+              <div className="border-t border-border pt-5">
+                <CombinationsSection
+                  total={floorCombos.length}
+                  disabled={floorCombos.filter(c => !c.enabled).length}
+                  showLinks={showLinks}
+                  onShowLinksChange={show => {
+                    setShowLinks(show);
+                    if (!show) setSelectedLink(null);
+                  }}
+                  hasUnpublishedChanges={plan.hasChanges}
+                  tooManyTables={combos.tooManyTables}
+                  loadFailed={combos.loadFailed}
+                  busy={combos.busy}
+                  onRecompute={() => void combos.recompute()}
+                  onReload={combos.reload}
+                />
+              </div>
+            )}
+
             {/* Propriétés de la sélection : occupe la place restante du panneau. */}
             <div className="border-t border-border pt-5">
               {showPanel && info.kind === 'table' && (
@@ -245,10 +311,23 @@ export function FloorPlanEditor() {
                   onDuplicate={plan.duplicateSelection}
                   onDelete={plan.deleteSelection}
                   onClose={clearSelection}
+                  combine={combine}
                 />
               )}
 
-              {(!showPanel || info.kind === 'none') && (
+              {showPanel && info.kind === 'none' && linkCombos.length > 0 && (
+                <CombinationPanel
+                  key={selectedLink ? linkKey(selectedLink.a, selectedLink.b) : ''}
+                  combinations={linkCombos}
+                  names={tableNames}
+                  busy={combos.busy}
+                  onUpdate={(id, patch) => void combos.update(id, patch)}
+                  onDelete={id => void combos.remove(id)}
+                  onClose={() => setSelectedLink(null)}
+                />
+              )}
+
+              {(!showPanel || (info.kind === 'none' && linkCombos.length === 0)) && (
                 <p className="text-xs text-muted-foreground">Sélectionnez une table ou un obstacle sur le plan pour modifier ses propriétés.</p>
               )}
             </div>
@@ -300,6 +379,13 @@ export function FloorPlanEditor() {
               onFinishArea={points => {
                 addArea(points);
                 changeTool(SELECT_TOOL);
+              }}
+              combinationLinks={links}
+              selectedLinkKey={selectedLink ? linkKey(selectedLink.a, selectedLink.b) : null}
+              onLinkClick={link => {
+                clearSelection();
+                setSelectedLink({ a: link.a, b: link.b });
+                if (isMobile) setDrawerOpen(true);
               }}
             />
 

@@ -28,7 +28,8 @@ const ATTRIBUTE_BADGE_COLORS: Record<keyof TableAttributes, string> = {
   pmr: '#0EA5E9',
   terrace: '#22C55E',
   vip: '#EAB308',
-  window: '#A855F7'
+  window: '#A855F7',
+  walk_in_only: '#64748B'
 };
 
 const CHAIR_RADIUS = 6;

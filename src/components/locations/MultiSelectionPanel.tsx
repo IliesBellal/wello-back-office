@@ -8,6 +8,7 @@ import {
   AlignVerticalJustifyStart,
   AlignVerticalSpaceBetween,
   Copy,
+  Link2,
   Trash2,
   type LucideIcon
 } from 'lucide-react';
@@ -31,6 +32,8 @@ interface MultiSelectionPanelProps {
   onDuplicate: () => void;
   onDelete: () => void;
   onClose: () => void;
+  /** « Combiner » (2 ou 3 tables) : absent quand la sélection ne s'y prête pas. */
+  combine?: { onCombine: () => void; busy: boolean; disabledReason: string | null };
 }
 
 const ALIGN_BUTTONS: { mode: AlignMode; label: string; icon: LucideIcon }[] = [
@@ -57,7 +60,8 @@ export function MultiSelectionPanel({
   onMoveToFloor,
   onDuplicate,
   onDelete,
-  onClose
+  onClose,
+  combine
 }: MultiSelectionPanelProps) {
   const movable = tables + obstacles; // les zones ne sont pas déplaçables
   const summary = [
@@ -126,6 +130,25 @@ export function MultiSelectionPanel({
                 ))}
             </SelectContent>
           </Select>
+        </div>
+      )}
+
+      {combine && (
+        <div className="space-y-2">
+          <Label>Grand groupe</Label>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full gap-2"
+            disabled={combine.busy || combine.disabledReason !== null}
+            onClick={combine.onCombine}
+          >
+            <Link2 className="h-4 w-4" />
+            Combiner ces tables
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            {combine.disabledReason ?? 'Tables qu’on rapproche pour un grand groupe : le placement automatique pourra les utiliser ensemble.'}
+          </p>
         </div>
       )}
 

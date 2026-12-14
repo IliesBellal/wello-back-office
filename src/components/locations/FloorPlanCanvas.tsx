@@ -28,6 +28,8 @@ import {
 } from '@/lib/floorplan/tools';
 import { sameRef, type Area, type AreaPoint, type ItemRef, type Location, type Obstacle } from '@/lib/floorplan/types';
 import { clampView, fitView, zoomAt, type View } from '@/lib/floorplan/viewport';
+import type { CombinationLink } from '@/lib/floorplan/combinationLinks';
+import { CombinationLinkShapes } from './CombinationLinkShapes';
 import { SELECTION_COLOR, itemKey, type ItemEvents } from './itemEvents';
 import { AreaShape } from './AreaShape';
 import { ObstacleShape } from './ObstacleShape';
@@ -51,6 +53,10 @@ export interface FloorPlanCanvasProps {
   onPlaceObstacle: (type: Exclude<Obstacle['type'], 'wall'>, placement: ObstaclePlacement) => void;
   onAddWalls: (segments: WallSegment[]) => void;
   onFinishArea: (points: AreaPoint[]) => void;
+  /** Liens des combinaisons de tables de l'étage (dessinés avec l'outil de sélection). */
+  combinationLinks?: CombinationLink[];
+  selectedLinkKey?: string | null;
+  onLinkClick?: (link: CombinationLink) => void;
 }
 
 export interface FloorPlanCanvasHandle {
@@ -811,6 +817,15 @@ export const FloorPlanCanvas = forwardRef<FloorPlanCanvasHandle, FloorPlanCanvas
                 events={events}
               />
             ))}
+
+            {tool.kind === 'select' && props.combinationLinks && props.combinationLinks.length > 0 && (
+              <CombinationLinkShapes
+                links={props.combinationLinks}
+                selectedKey={props.selectedLinkKey ?? null}
+                scale={view.scale}
+                onClick={link => latest.current.onLinkClick?.(link)}
+              />
+            )}
           </Layer>
 
           <Layer>

@@ -274,6 +274,17 @@ function BookingDetailsSheet({ bookingId, open, onOpenChange }: BookingDetailsSh
     }));
   }, [availabilityQuery.data?.locations, detail?.locations]);
 
+  // Placement automatique par table : tables proposées pour une réservation sans table ou « à placer ».
+  const suggestedIds = detail?.suggested_location_ids ?? [];
+  const suggestionLabel = suggestedIds
+    .map((id) => locationOptions.find((location) => location.location_id === id)?.location_name ?? id)
+    .join(" + ");
+  const suggestionApplied =
+    suggestedIds.length > 0 &&
+    suggestedIds.length === selectedLocationIds.length &&
+    suggestedIds.every((id) => selectedLocationIds.includes(id));
+  const autoPlaced = (detail?.locations ?? []).some((location) => location.assigned_by === "auto");
+
   const toggleLocation = (locationId: string, checked: boolean) => {
     if (checked) {
       setSelectedLocationIds((prev) => (prev.includes(locationId) ? prev : [...prev, locationId]));
@@ -331,6 +342,30 @@ function BookingDetailsSheet({ bookingId, open, onOpenChange }: BookingDetailsSh
 
             <div className="space-y-2">
               <h3 className="text-sm font-semibold">Tables attribuées</h3>
+              {detail.needs_placement && (
+                <p className="rounded-md bg-orange-50 px-3 py-2 text-sm text-orange-800">
+                  À placer : aucune table libre ne convenait. Attribuez-lui une table.
+                </p>
+              )}
+              {suggestedIds.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed px-3 py-2 text-sm">
+                  <span>
+                    Suggestion : <span className="font-medium">{suggestionLabel}</span>
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={suggestionApplied}
+                    onClick={() => setSelectedLocationIds(suggestedIds)}
+                  >
+                    Utiliser la suggestion
+                  </Button>
+                </div>
+              )}
+              {autoPlaced && !detail.needs_placement && (
+                <p className="text-xs text-muted-foreground">Placée automatiquement. Vous pouvez changer ses tables.</p>
+              )}
               <div className="grid gap-2 rounded-md border p-3">
                 {locationOptions.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Aucune table disponible.</p>
@@ -497,6 +532,11 @@ const ReservationsListPage = () => {
         <div className="flex flex-wrap items-center gap-1">
           <Badge className={statusClassName(value)}>{statusLabel(value)}</Badge>
           <GuaranteeListBadge status={row.guarantee_status} />
+          {row.needs_placement && (
+            <Badge className="whitespace-nowrap border-transparent bg-orange-100 text-orange-800" title="Aucune table libre : attribuez-lui une table">
+              À placer
+            </Badge>
+          )}
         </div>
       ),
     },

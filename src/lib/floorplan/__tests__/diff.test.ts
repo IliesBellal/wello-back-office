@@ -117,6 +117,19 @@ describe("computePublishPayload", () => {
     expect(computePublishPayload(base, present, 7).tables.update[0].attributes).toMatchObject({ pmr: true });
   });
 
+  it("publie « Réservée au passage » (absent = faux, pas de fausse modification)", () => {
+    const base = content({ locations: [table({ attributes: { pmr: false, terrace: false, vip: false, window: false } })] });
+    const unchanged = content({
+      locations: [table({ attributes: { pmr: false, terrace: false, vip: false, window: false, walk_in_only: false } })],
+    });
+    expect(computePublishPayload(base, unchanged, 7).tables.update).toEqual([]);
+
+    const present = content({
+      locations: [table({ attributes: { pmr: false, terrace: false, vip: false, window: false, walk_in_only: true } })],
+    });
+    expect(computePublishPayload(base, present, 7).tables.update[0].attributes).toMatchObject({ walk_in_only: true });
+  });
+
   it("envoie la création d'une table sur un étage créé dans le même brouillon, avec ses ids temporaires", () => {
     let state = loaded(content());
     state = planReducer(state, { type: "addFloor", name: "Terrasse" });

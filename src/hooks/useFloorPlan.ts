@@ -39,6 +39,8 @@ export function useFloorPlan() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isPublishing, setIsPublishing] = useState(false);
   const [conflict, setConflict] = useState(false);
+  // Nombre de publications réussies : ce qui dépend du plan publié (combinaisons de tables) se recharge à chaque hausse.
+  const [publishCount, setPublishCount] = useState(0);
 
   // Dernier état, lisible par les callbacks stables (raccourcis clavier, gestes du canvas).
   const stateRef = useRef(state);
@@ -234,6 +236,7 @@ export function useFloorPlan() {
     setIsPublishing(true);
     try {
       const result = await publishFloorPlan(payload);
+      setPublishCount(n => n + 1);
       const floorId = stateRef.current.activeFloorId;
       const reloaded = await load(floorId ? (result.idMap[floorId] ?? floorId) : null);
       if (reloaded) {
@@ -277,6 +280,7 @@ export function useFloorPlan() {
     isLoading,
     loadError,
     isPublishing,
+    publishCount,
     conflict,
     // actions
     ...actions,
