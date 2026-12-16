@@ -66,6 +66,9 @@ export const establishmentScanOrderFields: FieldConfig[] = [
   { key: 'max_schedule_days', label: 'Jours de programmation max', type: 'number', group: 'scan_order', min: 1, max: 30 },
   { key: 'enable_rating', label: 'Activer les avis', type: 'switch', group: 'scan_order' },
   { key: 'course_delay_minutes', label: 'Suites sur place : envoi automatique après (minutes, 0 = réclamées depuis la caisse)', type: 'number', group: 'scan_order', min: 0, max: 240 },
+  { key: 'auto_accept_table_printed', label: 'Commande à table : accepter d\'office les commandes des QR imprimés (sinon à accepter en caisse)', type: 'switch', group: 'scan_order' },
+  { key: 'waiter_call_enabled', label: 'Commande à table : bouton « Appeler un serveur »', type: 'switch', group: 'scan_order' },
+  { key: 'bill_request_enabled', label: 'Commande à table : bouton « Demander l\'addition »', type: 'switch', group: 'scan_order' },
 ];
 
 export const establishmentSecurityFields: FieldConfig[] = [

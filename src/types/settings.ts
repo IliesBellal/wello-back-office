@@ -80,6 +80,12 @@ export interface EstablishmentScanOrder {
   enable_rating: boolean;
   /** Suites sur place : délai d'envoi automatique en minutes, 0 = réclamées depuis la caisse. */
   course_delay_minutes: number;
+  /** Commande à table : une note créée par un QR imprimé est acceptée d'office (faux = « à accepter » en caisse). */
+  auto_accept_table_printed: boolean;
+  /** Commande à table : bouton « Appeler un serveur » sur le téléphone de la table. */
+  waiter_call_enabled: boolean;
+  /** Commande à table : bouton « Demander l'addition » sur le téléphone de la table. */
+  bill_request_enabled: boolean;
 }
 
 export interface EstablishmentSecurity {

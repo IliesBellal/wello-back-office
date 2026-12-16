@@ -65,7 +65,10 @@ let mockEstablishmentSettings: EstablishmentSettings = {
     allow_scheduled: true,
     max_schedule_days: 2,
     enable_rating: true,
-    course_delay_minutes: 0
+    course_delay_minutes: 0,
+    auto_accept_table_printed: true,
+    waiter_call_enabled: true,
+    bill_request_enabled: true
   },
   security: {
     pos_auto_lock_enabled: false,

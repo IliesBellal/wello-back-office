@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, PanelLeftClose, PanelLeftOpen, Redo2, RotateCcw, Save, Undo2 } from 'lucide-react';
+import { AlertTriangle, PanelLeftClose, PanelLeftOpen, QrCode, Redo2, RotateCcw, Save, Undo2 } from 'lucide-react';
 import { AreaPropertiesPanel } from './AreaPropertiesPanel';
 import { CombinationPanel } from './CombinationPanel';
 import { CombinationsSection } from './CombinationsSection';
@@ -8,6 +8,7 @@ import { FloorSelector } from './FloorSelector';
 import { MultiSelectionPanel } from './MultiSelectionPanel';
 import { ObstaclePropertiesPanel } from './ObstaclePropertiesPanel';
 import { ShortcutsHelp } from './ShortcutsHelp';
+import { TableQrCodesDialog } from './TableQrCodesDialog';
 import { TablePropertiesPanel } from './TablePropertiesPanel';
 import { ToolBar } from './ToolBar';
 import {
@@ -44,6 +45,7 @@ export function FloorPlanEditor() {
   const canvasRef = useRef<FloorPlanCanvasHandle>(null);
   const [tool, setTool] = useState<Tool>(SELECT_TOOL);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
   const isMobile = useIsMobile();
   // Sur mobile, le panneau de gauche est un tiroir qu'on affiche / masque pour dégager le plan.
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -171,6 +173,10 @@ export function FloorPlanEditor() {
                 <Redo2 className="h-4 w-4" />
               </Button>
               <ShortcutsHelp />
+              <Button type="button" variant="outline" className="gap-2" onClick={() => setQrOpen(true)} title="QR codes à imprimer pour commander depuis la table">
+                <QrCode className="h-4 w-4" />
+                QR codes
+              </Button>
               <Button
                 type="button"
                 variant="outline"
@@ -436,6 +442,14 @@ export function FloorPlanEditor() {
       </div>
 
       {/* Abandon du brouillon */}
+      <TableQrCodesDialog
+        open={qrOpen}
+        onOpenChange={setQrOpen}
+        floors={plan.state.base.floors}
+        tables={plan.state.base.locations.map(l => ({ id: l.location_id, name: l.location_name }))}
+        hasUnpublishedChanges={plan.hasChanges}
+      />
+
       <AlertDialog open={confirmDiscard} onOpenChange={setConfirmDiscard}>
         <AlertDialogContent>
           <AlertDialogHeader>
