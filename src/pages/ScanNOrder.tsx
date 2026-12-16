@@ -25,7 +25,7 @@ import {
   uploadBanner,
   OnlineOrdersConfig,
 } from '@/services/onlineOrdersService';
-import { AlertCircle, Upload, Copy, ExternalLink, Wallet, Loader2, Store, User, Phone, FileText, MapPin, Globe, Mail, Calendar } from 'lucide-react';
+import { AlertCircle, Upload, Copy, ExternalLink, Wallet, Loader2, Store, User, Phone, FileText, MapPin, Globe, Mail, Calendar, QrCode } from 'lucide-react';
 import { InfoTooltip } from '@/components/ui/InfoTooltip';
 import { integrationsService, type IntegrationStatus } from '@/services/integrationsService';
 import { settingsService } from '@/services/settingsService';
@@ -137,6 +137,8 @@ function ImageUploadField({
 
 // Compte Stripe Connect enregistré. API antérieure (champ absent) : `active`
 // en tenait lieu.
+type TableSettingKey = 'auto_accept_table_printed' | 'waiter_call_enabled' | 'bill_request_enabled';
+
 function hasStripeAccount(status: IntegrationStatus | null): boolean {
   if (!status) return false;
   if (status.stripe_account_status !== undefined) return !!status.stripe_account_status;
@@ -163,6 +165,7 @@ export default function ScanNOrder() {
   const [showActivationDialog, setShowActivationDialog] = useState(false);
   const [switching, setSwitching] = useState<'ordering' | 'storefront' | null>(null);
   const [activating, setActivating] = useState(false);
+  const [tableSaving, setTableSaving] = useState<TableSettingKey | null>(null);
 
 
   useEffect(() => {
@@ -600,6 +603,51 @@ export default function ScanNOrder() {
     </div>
   );
 
+  // Commande à table : réglages enregistrés dès le changement (PATCH
+  // /pos/settings), indépendamment du bouton « Sauvegarder » de la page.
+  // Absents d'une API antérieure : activés (valeur par défaut côté API).
+  const tableSetting = (key: TableSettingKey) => establishment?.scan_order?.[key] !== false;
+
+  const updateTableSetting = async (key: TableSettingKey, value: boolean) => {
+    if (!establishment) return;
+    const previous = establishment;
+    setEstablishment({ ...establishment, scan_order: { ...establishment.scan_order, [key]: value } });
+    setTableSaving(key);
+    try {
+      await settingsService.updateEstablishmentSettings({
+        scan_order: { [key]: value },
+      } as unknown as Partial<EstablishmentSettings>);
+      toast({ title: 'Réglage enregistré' });
+    } catch {
+      setEstablishment(previous);
+      toast({
+        title: 'Erreur',
+        description: 'Le réglage n\'a pas pu être enregistré. Réessayez.',
+        variant: 'destructive',
+      });
+    } finally {
+      setTableSaving(null);
+    }
+  };
+
+  const tableSettingRows: { key: TableSettingKey; label: string; description: string }[] = [
+    {
+      key: 'auto_accept_table_printed',
+      label: 'Acceptation auto des QR imprimés',
+      description: 'Sinon, la première commande d\'une table arrive « à accepter » sur la caisse.',
+    },
+    {
+      key: 'waiter_call_enabled',
+      label: 'Bouton « Appeler un serveur »',
+      description: 'Une sonnette s\'affiche sur la table dans le plan de salle de la caisse.',
+    },
+    {
+      key: 'bill_request_enabled',
+      label: 'Bouton « Demander l\'addition »',
+      description: 'Un ticket s\'affiche sur la table dans le plan de salle de la caisse.',
+    },
+  ];
+
   const renderModesTab = () => (
     <div className="w-full max-w-7xl mx-auto px-6 md:px-8 py-10">
       {/* Grille de sections: 3 colonnes sur desktop */}
@@ -728,6 +776,42 @@ export default function ScanNOrder() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Commande à table (QR codes des tables) */}
+      <Card className="mt-10">
+        <CardHeader>
+          <CardTitle>Commande à table</CardTitle>
+          <CardDescription>
+            Les clients scannent le QR code de leur table, commandent et règlent depuis leur téléphone.
+            Enregistré immédiatement.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {tableSettingRows.map(({ key, label, description }, i) => (
+            <div key={key} className={`flex items-center justify-between gap-6 ${i > 0 ? 'border-t pt-4' : ''}`}>
+              <div>
+                <Label htmlFor={`table-${key}`}>{label}</Label>
+                <p className="text-sm text-muted-foreground mt-1">{description}</p>
+              </div>
+              <Switch
+                id={`table-${key}`}
+                checked={tableSetting(key)}
+                disabled={!establishment || tableSaving === key}
+                onCheckedChange={(checked) => updateTableSetting(key, checked)}
+              />
+            </div>
+          ))}
+          <div className="border-t pt-4 flex items-center justify-between gap-6">
+            <p className="text-sm text-muted-foreground">
+              Les QR codes à poser sur les tables se génèrent et s'impriment depuis le plan de salle.
+            </p>
+            <Button variant="outline" onClick={() => navigate('/locations')}>
+              <QrCode className="h-4 w-4 mr-2" />
+              QR codes des tables
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 
