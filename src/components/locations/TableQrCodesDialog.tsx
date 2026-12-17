@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { QRCodeSVG } from 'qrcode.react';
-import { AlertTriangle, Copy, Loader2, Printer, QrCode, RefreshCw } from 'lucide-react';
+import { AlertTriangle, Copy, Loader2, Palette, Printer, QrCode, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   AlertDialog,
@@ -17,12 +16,14 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAuth } from '@/contexts/AuthContext';
 import {
-  buildTableQrSheetHtml,
-  groupQrCodesByFloor,
-  normalizeAccent,
-  QR_SHEET_THEMES,
-  type QrSheetTheme,
-} from '@/lib/floorplan/tableQrSheet';
+  loadQrDesign,
+  presetById,
+  QR_FORMATS,
+  resolveQrStyle,
+  saveQrDesign,
+  type QrDesign,
+} from '@/lib/floorplan/qrDesign';
+import { buildQrLabelHtml, buildTableQrSheetHtml, cardSizeMm, groupQrCodesByFloor } from '@/lib/floorplan/tableQrSheet';
 import { getOnlineOrdersConfig } from '@/services/onlineOrdersService';
 import {
   createTableQrCodes,
@@ -30,6 +31,8 @@ import {
   regenerateTableQrCode,
   type TableQrCode,
 } from '@/services/tableQrCodesService';
+import { qrMatricesFor, qrMatrixFor } from './qrMatrix';
+import { TableQrDesigner } from './TableQrDesigner';
 
 interface TableQrCodesDialogProps {
   open: boolean;
@@ -43,10 +46,10 @@ interface TableQrCodesDialogProps {
 }
 
 const QR_SIZE = 112;
-
-/** QR vectoriel (balise <svg>) : net à toutes les tailles d'impression. */
-const qrSvgMarkup = (url: string) =>
-  renderToStaticMarkup(<QRCodeSVG value={url} size={256} level="Q" marginSize={0} fgColor="#050817" bgColor="#ffffff" />);
+/** Pixels CSS par millimètre. */
+const MM = 96 / 25.4;
+/** Hauteur de la miniature de l'étiquette, en pixels. */
+const THUMB_HEIGHT = 190;
 
 /** Étiquette d'exemple pour l'aperçu, tant qu'aucun QR n'existe. */
 const SAMPLE_QR: TableQrCode = {
@@ -66,16 +69,17 @@ const SAMPLE_QR: TableQrCode = {
 export function TableQrCodesDialog({ open, onOpenChange, floors, hasUnpublishedChanges, tables }: TableQrCodesDialogProps) {
   const { authData } = useAuth();
   const restaurantName = authData?.merchant.business_name || authData?.merchant.name || '';
+  const merchantId = authData?.merchant.id ?? '';
   const [codes, setCodes] = useState<TableQrCode[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [toRegenerate, setToRegenerate] = useState<TableQrCode | null>(null);
   const [regenerating, setRegenerating] = useState(false);
-  const [theme, setTheme] = useState<QrSheetTheme>('light');
-  const [accent, setAccent] = useState<string>(normalizeAccent(null));
+  const [brandAccent, setBrandAccent] = useState<string | null>(null);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
-  const [useLogo, setUseLogo] = useState(true);
+  const [design, setDesign] = useState<QrDesign>(() => loadQrDesign(merchantId));
+  const [designerOpen, setDesignerOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -93,6 +97,16 @@ export function TableQrCodesDialog({ open, onOpenChange, floors, hasUnpublishedC
     if (open) void load();
   }, [open, load]);
 
+  // Style d'impression mémorisé pour cet établissement.
+  useEffect(() => {
+    if (open) setDesign(loadQrDesign(merchantId));
+  }, [open, merchantId]);
+
+  const updateDesign = (next: QrDesign) => {
+    setDesign(next);
+    saveQrDesign(merchantId, next);
+  };
+
   // Identité de la planche : logo et couleur de la carte ScanNOrder.
   useEffect(() => {
     if (!open) return;
@@ -101,7 +115,7 @@ export function TableQrCodesDialog({ open, onOpenChange, floors, hasUnpublishedC
       .then((config) => {
         if (cancelled) return;
         setLogoUrl(config.logo_url || null);
-        setAccent(normalizeAccent(config.primary_color));
+        setBrandAccent(config.primary_color || null);
       })
       .catch(() => undefined);
     return () => {
@@ -153,28 +167,29 @@ export function TableQrCodesDialog({ open, onOpenChange, floors, hasUnpublishedC
     }
   };
 
-  const brand = useMemo(
-    () => ({ restaurantName, logoUrl: useLogo ? logoUrl : null, accent, theme }),
-    [restaurantName, logoUrl, useLogo, accent, theme]
-  );
+  const brand = useMemo(() => ({ restaurantName, logoUrl }), [restaurantName, logoUrl]);
+  const ordered = useMemo(() => groups.flatMap((g) => g.codes), [groups]);
+  const style = useMemo(() => resolveQrStyle(design, brandAccent), [design, brandAccent]);
+  const format = QR_FORMATS.find((f) => f.id === design.format) ?? QR_FORMATS[0];
 
-  /** Aperçu : la première page (4 étiquettes), ou une étiquette d'exemple. */
-  const previewHtml = useMemo(() => {
-    const sample = codes.length > 0 ? groups.flatMap((g) => g.codes).slice(0, 4) : [SAMPLE_QR];
-    const svgs = Object.fromEntries(sample.map((qr) => [qr.code, qrSvgMarkup(qr.url)]));
-    return buildTableQrSheetHtml(sample, svgs, brand, { preview: true });
-  }, [codes.length, groups, brand]);
+  /** Miniature : l'étiquette de la première table, ou une étiquette d'exemple. */
+  const thumbQr = ordered[0] ?? SAMPLE_QR;
+  const thumbHtml = useMemo(() => {
+    const matrix = qrMatrixFor(thumbQr.url, design.logoCenter);
+    return matrix ? buildQrLabelHtml(thumbQr, matrix, style, design, brand) : '';
+  }, [thumbQr, style, design, brand]);
+  const thumbCard = cardSizeMm(design.format);
+  const thumbScale = THUMB_HEIGHT / (thumbCard.h * MM);
 
-  /** Planche A4 : 4 étiquettes A6 par page, impression lancée une fois la page prête. */
+  /** Planches A4 dans le style choisi, impression lancée une fois la page prête. */
   const print = () => {
-    const ordered = groups.flatMap((g) => g.codes);
-    const svgs = Object.fromEntries(ordered.map((qr) => [qr.code, qrSvgMarkup(qr.url)]));
     const win = window.open('', '_blank');
     if (!win) {
       toast.error("Autorisez les fenêtres pop-up pour imprimer la planche");
       return;
     }
-    win.document.write(buildTableQrSheetHtml(ordered, svgs, brand, { autoPrint: true }));
+    const matrices = qrMatricesFor(ordered, design.logoCenter);
+    win.document.write(buildTableQrSheetHtml(ordered, matrices, style, design, brand, { autoPrint: true }));
     win.document.close();
   };
 
@@ -211,66 +226,39 @@ export function TableQrCodesDialog({ open, onOpenChange, floors, hasUnpublishedC
             </Button>
           </div>
 
-          <section className="grid gap-4 rounded-lg border border-border p-4 sm:grid-cols-[1fr_auto]">
-            <div className="space-y-4">
+          <section className="flex flex-col gap-4 rounded-lg border border-border p-4 sm:flex-row sm:items-center">
+            <div
+              className="mx-auto shrink-0 overflow-hidden rounded-md bg-muted shadow-sm"
+              style={{
+                width: thumbCard.w * MM * thumbScale,
+                height: THUMB_HEIGHT,
+                borderRadius: design.format === 'round' ? '50%' : undefined,
+              }}
+            >
+              {thumbHtml && (
+                <iframe
+                  title="Aperçu de l'étiquette"
+                  srcDoc={thumbHtml}
+                  className="pointer-events-none origin-top-left border-0"
+                  style={{ width: thumbCard.w * MM, height: thumbCard.h * MM, transform: `scale(${thumbScale})` }}
+                />
+              )}
+            </div>
+            <div className="min-w-0 flex-1 space-y-3">
               <div>
-                <h3 className="text-sm font-semibold text-foreground">Apparence de la planche</h3>
+                <h3 className="text-sm font-semibold text-foreground">Apparence des étiquettes</h3>
                 <p className="text-xs text-muted-foreground">
-                  4 étiquettes A6 par page A4, à découper : sur chevalet ou collées sur la table.
+                  Style « {presetById(design.presetId).name} » · {format.label} {format.dims}, {format.perPage} par feuille A4.
                 </p>
               </div>
-              <div className="space-y-1.5">
-                <p className="text-xs font-medium text-muted-foreground">Style</p>
-                <div className="flex gap-2" role="radiogroup" aria-label="Style de la planche">
-                  {QR_SHEET_THEMES.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      role="radio"
-                      aria-checked={theme === t.id}
-                      onClick={() => setTheme(t.id)}
-                      className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors ${
-                        theme === t.id ? 'border-foreground bg-foreground text-background' : 'border-border hover:bg-muted'
-                      }`}
-                    >
-                      <span
-                        className="h-3.5 w-3.5 rounded-full border border-border"
-                        style={{ background: t.id === 'light' ? '#ffffff' : t.id === 'night' ? '#050817' : accent }}
-                        aria-hidden="true"
-                      />
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-4">
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="color"
-                    value={accent}
-                    onChange={(e) => setAccent(normalizeAccent(e.target.value))}
-                    className="h-8 w-10 cursor-pointer rounded border border-border bg-transparent"
-                  />
-                  Couleur
-                </label>
-                {logoUrl && (
-                  <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={useLogo} onChange={(e) => setUseLogo(e.target.checked)} />
-                    Afficher le logo
-                  </label>
-                )}
-              </div>
-            </div>
-            <div
-              className="mx-auto overflow-hidden rounded-md border border-border bg-muted"
-              style={{ width: 210 * 1.3, height: 297 * 1.3 }}
-            >
-              <iframe
-                title="Aperçu de la planche"
-                srcDoc={previewHtml}
-                className="pointer-events-none origin-top-left border-0"
-                style={{ width: '210mm', height: '297mm', transform: `scale(${(210 * 1.3) / 793.7})` }}
-              />
+              <p className="text-xs text-muted-foreground">
+                12 styles prêts à l'emploi (bistrot, brasserie, street food, gastronomique…), forme et couleurs du QR, logo,
+                message, Wi-Fi, avis Google : tout se règle avec un aperçu fidèle à l'impression.
+              </p>
+              <Button type="button" variant="secondary" onClick={() => setDesignerOpen(true)} className="gap-2">
+                <Palette className="h-4 w-4" />
+                Personnaliser
+              </Button>
             </div>
           </section>
 
@@ -328,6 +316,17 @@ export function TableQrCodesDialog({ open, onOpenChange, floors, hasUnpublishedC
           </div>
         </DialogContent>
       </Dialog>
+
+      <TableQrDesigner
+        open={designerOpen}
+        onOpenChange={setDesignerOpen}
+        codes={ordered}
+        brand={brand}
+        brandAccent={brandAccent}
+        design={design}
+        onDesignChange={updateDesign}
+        onPrint={print}
+      />
 
       <AlertDialog open={toRegenerate !== null} onOpenChange={(next) => !next && !regenerating && setToRegenerate(null)}>
         <AlertDialogContent>

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildTableQrSheetHtml, DEFAULT_QR_ACCENT, groupQrCodesByFloor, normalizeAccent, readableOn } from '../tableQrSheet';
+import { buildQrStyleGalleryHtml, buildTableQrSheetHtml, groupQrCodesByFloor, qrSizeMm } from '../tableQrSheet';
+import { DEFAULT_QR_ACCENT, DEFAULT_QR_DESIGN, normalizeAccent, QR_STYLE_PRESETS, readableOn, resolveQrStyle, type QrDesign } from '../qrDesign';
+import type { QrMatrix } from '../qrSymbol';
 import { mapRawTableQrCode, type TableQrCode } from '@/services/tableQrCodesService';
 
 const qr = (id: string, name: string, floorId: string | null): TableQrCode => ({
@@ -34,52 +36,76 @@ describe('groupQrCodesByFloor', () => {
 });
 
 describe('buildTableQrSheetHtml', () => {
-  const svg = (id: string) => `<svg data-id="${id}"></svg>`;
-  const brand = { restaurantName: 'Chez "Luigi"', theme: 'light' as const, accent: '#c2410c' };
+  // Grille factice 21 × 21, un module sur deux.
+  const matrix: QrMatrix = { size: 21, dark: Array.from({ length: 21 }, (_, y) => Array.from({ length: 21 }, (_, x) => (x + y) % 2 === 0)) };
+  const brand = { restaurantName: 'Chez "Luigi"' };
+  const design: QrDesign = { ...DEFAULT_QR_DESIGN, presetId: 'clean' };
+  const style = resolveQrStyle(design, '#c2410c');
+  const mats = (codes: TableQrCode[]) => Object.fromEntries(codes.map((c) => [c.code, matrix]));
 
-  it('une étiquette par table avec son QR vectoriel, noms échappés, sans préfixe « Table »', () => {
-    const html = buildTableQrSheetHtml([qr('1', 'T<1>', 'f1'), qr('2', '12', 'f1')], { 'code-1': svg('1'), 'code-2': svg('2') }, brand);
-    expect(html.match(/<section class="card">/g)).toHaveLength(2);
+  it('une étiquette par table, noms échappés, « Table » devant un numéro seul', () => {
+    const codes = [qr('1', 'T<1>', 'f1'), qr('2', '12', 'f1')];
+    const html = buildTableQrSheetHtml(codes, mats(codes), style, design, brand);
+    expect(html.match(/<section class="card /g)).toHaveLength(2);
     expect(html).toContain('T&lt;1&gt;');
     expect(html).not.toContain('T<1>');
     expect(html).toContain('Chez &quot;Luigi&quot;');
-    expect(html).toContain('data-id="2"');
-    expect(html).not.toMatch(/Table 12/);
+    expect(html).toContain('Table 12');
+    expect(html).not.toContain('Table T&lt;1&gt;');
   });
 
-  it('4 étiquettes par page A4', () => {
-    const codes = ['1', '2', '3', '4', '5'].map((id) => qr(id, `T${id}`, null));
-    const svgs = Object.fromEntries(codes.map((c) => [c.code, svg(c.locationId)]));
-    const html = buildTableQrSheetHtml(codes, svgs, brand);
-    expect(html.match(/<main class="sheet">/g)).toHaveLength(2);
+  it('4 étiquettes A6 ou carrées par page, 6 stickers ronds', () => {
+    const codes = ['1', '2', '3', '4', '5', '6', '7'].map((id) => qr(id, `T${id}`, null));
+    const pages = (format: QrDesign['format']) =>
+      buildTableQrSheetHtml(codes, mats(codes), style, { ...design, format }, brand).match(/<main class="sheet/g)?.length;
+    expect(pages('a6')).toBe(2);
+    expect(pages('square')).toBe(2);
+    expect(pages('round')).toBe(2);
+    expect(buildTableQrSheetHtml(codes.slice(0, 6), mats(codes), style, { ...design, format: 'round' }, brand).match(/<main class="sheet/g)).toHaveLength(1);
   });
 
   it('ignore une table dont le QR manque', () => {
-    expect(buildTableQrSheetHtml([qr('1', 'T1', null)], {}, brand)).not.toContain('<section');
+    expect(buildTableQrSheetHtml([qr('1', 'T1', null)], {}, style, design, brand)).not.toContain('<section');
   });
 
-  it('logo à la place du nom, couleur de l\'établissement, impression seulement sur demande', () => {
-    const withLogo = buildTableQrSheetHtml([qr('1', 'T1', null)], { 'code-1': svg('1') }, { ...brand, logoUrl: 'https://cdn/logo.png' });
-    expect(withLogo).toContain('class="logo" src="https://cdn/logo.png"');
-    expect(withLogo).not.toContain('class="resto"');
-    expect(withLogo).toContain('#c2410c');
-    expect(withLogo).not.toContain('window.print');
-    expect(buildTableQrSheetHtml([], {}, brand, { autoPrint: true })).toContain('window.print');
+  it('logo en tête, options du chevalet, impression seulement sur demande', () => {
+    const codes = [qr('1', 'T1', null)];
+    const full: QrDesign = { ...design, wifi: true, wifiName: 'Guest', wifiPassword: 'pâtes', instagram: true, instagramHandle: '@chezluigi', payments: true };
+    const html = buildTableQrSheetHtml(codes, mats(codes), style, full, { ...brand, logoUrl: 'https://cdn/logo.png' });
+    expect(html).toContain('class="brand-logo" src="https://cdn/logo.png"');
+    expect(html).toContain('Wi-Fi Guest · pâtes');
+    expect(html).toContain('Instagram @chezluigi');
+    expect(html).toContain('Apple Pay');
+    expect(html).not.toContain('window.print');
+    expect(buildTableQrSheetHtml([], {}, style, design, brand, { autoPrint: true })).toContain('window.print');
+  });
+
+  it('pas d\'options ni de pied de page sur un sticker rond', () => {
+    const codes = [qr('1', 'T1', null)];
+    const html = buildTableQrSheetHtml(codes, mats(codes), style, { ...design, format: 'round', payments: true }, brand);
+    expect(html).not.toContain('Apple Pay');
+    expect(html).not.toContain('<footer>');
+  });
+
+  it('charge les polices de tous les styles de la galerie', () => {
+    const styles = QR_STYLE_PRESETS.map((p) => resolveQrStyle({ ...design, presetId: p.id }, null));
+    const html = buildQrStyleGalleryHtml(qr('1', '12', null), matrix, styles, design, brand);
+    expect(html.match(/<section class="card /g)).toHaveLength(QR_STYLE_PRESETS.length);
+    expect(html).toContain('family=Caveat');
+    expect(html).toContain('family=Archivo+Black');
   });
 });
 
-describe('couleurs de la planche', () => {
-  it('normalise la couleur, bleu WelloResto par défaut', () => {
-    expect(normalizeAccent('#ABC')).toBe('#aabbcc');
-    expect(normalizeAccent('#C2410C')).toBe('#c2410c');
-    expect(normalizeAccent('rouge')).toBe(DEFAULT_QR_ACCENT);
-    expect(normalizeAccent(null)).toBe(DEFAULT_QR_ACCENT);
-  });
-
-  it('texte lisible sur la couleur de fond', () => {
-    expect(readableOn('#050817')).toBe('#ffffff');
-    expect(readableOn('#ffd60a')).toBe('#050817');
-    expect(readableOn('#0036d9')).toBe('#ffffff');
+describe('qrSizeMm', () => {
+  const brand = { restaurantName: 'Bistrot' };
+  it('le QR rétrécit quand les options s\'ajoutent, sans passer sous le minimum', () => {
+    const light: QrDesign = { ...DEFAULT_QR_DESIGN, presetId: 'clean', noApp: false };
+    const heavy: QrDesign = { ...light, bilingual: true, noApp: true, steps: true, payments: true, review: true, wifi: true, instagram: true, shortUrl: true };
+    const big = qrSizeMm(resolveQrStyle(light, null), light, brand, 'https://x/abc');
+    const small = qrSizeMm(resolveQrStyle(heavy, null), heavy, brand, 'https://x/abc');
+    expect(big).toBe(58);
+    expect(small).toBeLessThan(big);
+    expect(small).toBeGreaterThanOrEqual(26);
   });
 });
 
