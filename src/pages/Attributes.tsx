@@ -35,7 +35,8 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { Plus, Trash2, Edit, ChevronLeft, Settings2, GripVertical, ImagePlus, Loader2, Search } from 'lucide-react';
+import { Plus, Trash2, Edit, ChevronLeft, Settings2, GripVertical, ImagePlus, Loader2, Search, MoreVertical, Copy } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useAttributesData } from '@/hooks/useAttributesData';
 import { Attribute, AttributeOption } from '@/types/menu';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -86,6 +87,32 @@ const emptyForm = (): Partial<Attribute> => ({
   options: [],
 });
 
+// Brouillon d'un nouveau groupe à partir d'un groupe existant : rien n'est créé
+// tant que l'utilisateur n'enregistre pas. Les options perdent leur id (ce sont
+// de nouvelles lignes) mais gardent image, supplément, ingrédient et quantité.
+const buildCopyDraft = (source: Attribute): Partial<Attribute> => {
+  const baseName = source.name?.trim() || source.title;
+  return {
+    name: `${baseName} (copie)`,
+    title: source.title,
+    type: source.type,
+    min: source.min,
+    max: source.max,
+    options: (source.options as AttributeOption[]).map((o, i) => ({
+      id: '',
+      title: o.title,
+      price: o.price,
+      extra_price: o.extra_price,
+      max_quantity: o.max_quantity,
+      component_id: o.component_id,
+      quantity: o.quantity,
+      unit_of_measure_id: o.unit_of_measure_id,
+      image_url: o.image_url,
+      order: i,
+    })),
+  };
+};
+
 // ─── attribute list view ─────────────────────────────────────────────────────
 
 interface ListViewProps {
@@ -93,10 +120,11 @@ interface ListViewProps {
   components: any[];
   onNew: () => void;
   onEdit: (attr: Attribute) => void;
+  onDuplicate: (attr: Attribute) => void;
   onDelete: (attr: Attribute) => void;
 }
 
-function ListView({ attributes, components, onNew, onEdit, onDelete }: ListViewProps) {
+function ListView({ attributes, components, onNew, onEdit, onDuplicate, onDelete }: ListViewProps) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -139,24 +167,34 @@ function ListView({ attributes, components, onNew, onEdit, onDelete }: ListViewP
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onEdit(attr)}
-                  >
-                    <Edit className="w-3.5 h-3.5 mr-1.5" />
-                    Modifier
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onDelete(attr)}
-                    className="text-destructive hover:text-destructive"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </Button>
-                </div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Actions du groupe ${attr.name?.trim() || attr.title}`}
+                    >
+                      <MoreVertical className="w-4 h-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="bg-popover">
+                    <DropdownMenuItem onClick={() => onEdit(attr)}>
+                      <Edit className="w-4 h-4 mr-2" />
+                      Modifier
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onDuplicate(attr)}>
+                      <Copy className="w-4 h-4 mr-2" />
+                      Copier
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => onDelete(attr)}
+                      className="text-destructive focus:text-destructive"
+                    >
+                      <Trash2 className="w-4 h-4 mr-2" />
+                      Supprimer
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </CardHeader>
               <CardContent className="pt-0">
                 <div className="rounded-lg border border-border overflow-hidden">
@@ -438,12 +476,14 @@ function SortableOptionRow({
 
 interface FormViewProps {
   initial?: Attribute;
+  /** Brouillon pré-rempli (copie d'un groupe) : le formulaire crée un nouveau groupe. */
+  draft?: Partial<Attribute>;
   onSave: (data: Partial<Attribute>) => void;
   onCancel: () => void;
   onOptionImageUploaded?: () => void;
 }
 
-function FormView({ initial, onSave, onCancel, onOptionImageUploaded }: FormViewProps) {
+function FormView({ initial, draft, onSave, onCancel, onOptionImageUploaded }: FormViewProps) {
   const { components, units, componentCategories } = useAttributesData();
 
   const categoryNameById = useMemo(() => {
@@ -467,7 +507,7 @@ function FormView({ initial, onSave, onCancel, onOptionImageUploaded }: FormView
   const [formData, setFormData] = useState<Partial<Attribute>>(
     initial
       ? { ...initial, options: (initial.options || []).map(o => ({ ...o })) }
-      : emptyForm()
+      : draft ?? emptyForm()
   );
 
   const getOptionRowId = (option: AttributeOption, index: number) =>
@@ -882,7 +922,7 @@ function PageSkeleton() {
 
 // ─── page ─────────────────────────────────────────────────────────────────────
 
-type ViewMode = 'list' | 'new' | { editing: Attribute };
+type ViewMode = 'list' | 'new' | { editing: Attribute } | { copying: Partial<Attribute> };
 
 export default function AttributesPage() {
   const { attributes, components, loading, createAttribute, updateAttributeData, deleteAttribute, refreshAttributes } = useAttributesData();
@@ -911,7 +951,7 @@ export default function AttributesPage() {
     // Requête figée : en cas de doublon de nom, la boîte de confirmation la
     // rejoue à l'identique — c'est ce qu'attend la confirmation côté API.
     const submitSave = async () => {
-      if (view === 'new') {
+      if (view === 'new' || (typeof view === 'object' && 'copying' in view)) {
         await createAttribute(data);
       } else if (typeof view === 'object') {
         await updateAttributeData(view.editing.id, data);
@@ -950,6 +990,7 @@ export default function AttributesPage() {
               components={components}
               onNew={() => setView('new')}
               onEdit={(attr) => setView({ editing: attr })}
+              onDuplicate={(attr) => setView({ copying: buildCopyDraft(attr) })}
               onDelete={handleDelete}
             />
             <ConfirmDialog
@@ -965,7 +1006,8 @@ export default function AttributesPage() {
           </>
         ) : (
           <FormView
-            initial={typeof view === 'object' ? view.editing : undefined}
+            initial={typeof view === 'object' && 'editing' in view ? view.editing : undefined}
+            draft={typeof view === 'object' && 'copying' in view ? view.copying : undefined}
             onSave={handleSave}
             onCancel={() => setView('list')}
             onOptionImageUploaded={refreshAttributes}
