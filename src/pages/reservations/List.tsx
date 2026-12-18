@@ -94,8 +94,17 @@ const statusClassName = (status: ReservationStatus): string => {
 const sourceLabel = bookingSourceLabel;
 const sourceClassName = bookingSourceClassName;
 
-const formatReservationDate = (value: string): string => {
-  const parsed = parseISO(value);
+// La liste (GET /bookings/) renvoie la date en secondes Unix ; le détail
+// (start_date / end_date) renvoie une chaîne ISO. Les deux sont acceptés.
+const formatReservationDate = (value: string | number | null | undefined): string => {
+  let parsed: Date;
+  if (typeof value === "number") {
+    parsed = new Date(value * 1000);
+  } else if (typeof value === "string" && value !== "") {
+    parsed = /^\d+$/.test(value) ? new Date(Number(value) * 1000) : parseISO(value);
+  } else {
+    return "-";
+  }
   if (Number.isNaN(parsed.getTime())) {
     return "-";
   }
@@ -502,7 +511,7 @@ const ReservationsListPage = () => {
       key: "booking_date_from",
       label: "Date / heure",
       sortable: true,
-      render: (value: string) => formatReservationDate(value),
+      render: (value: string | number) => formatReservationDate(value),
       width: "w-[200px]",
     },
     {

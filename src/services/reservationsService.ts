@@ -17,7 +17,7 @@ export interface Reservation {
   bookingNumber: string;
   guestName: string;
   phone: string;
-  reservedAt: string;
+  reservedAt: number;
   partySize: number;
   tableName: string;
   status: ReservationStatus;
@@ -64,7 +64,8 @@ export interface BookingListItemApi {
   booking_number: string;
   status: string;
   source: string;
-  booking_date_from: string;
+  /** Secondes Unix (UTC) */
+  booking_date_from: number;
   party_size: number;
   customer_name: string;
   customer_tel: string;
