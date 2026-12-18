@@ -122,6 +122,8 @@ function WidgetPageBody({
 }) {
   const dirty = settingsChanged(draft, view.settings);
   const hasAddress = !!view.slug;
+  // Mode d'affichage montré dans l'aperçu : il détermine les réglages utiles
+  const [mode, setMode] = useState<PreviewMode>("button");
 
   return (
     <div className="space-y-6">
@@ -158,13 +160,14 @@ function WidgetPageBody({
         <SettingsCard
           view={view}
           draft={draft}
+          mode={mode}
           onChange={onChange}
           dirty={dirty}
           saving={saving}
           onSave={onSave}
           onReset={() => onChange(view.settings)}
         />
-        <PreviewCard view={view} draft={draft} />
+        <PreviewCard view={view} draft={draft} mode={mode} onModeChange={setMode} />
       </div>
 
       {hasAddress && <InstallCard view={view} />}
@@ -179,6 +182,7 @@ function WidgetPageBody({
 function SettingsCard({
   view,
   draft,
+  mode,
   onChange,
   dirty,
   saving,
@@ -187,6 +191,7 @@ function SettingsCard({
 }: {
   view: WidgetView;
   draft: WidgetSettings;
+  mode: PreviewMode;
   onChange: (s: WidgetSettings) => void;
   dirty: boolean;
   saving: boolean;
@@ -203,6 +208,15 @@ function SettingsCard({
 
   const hexValid = !custom || normalizeHex(hexInput) !== null;
 
+  // Réglages sans effet selon le mode : grisés et expliqués, jamais cachés
+  const inline = mode === "inline";
+  const noFloatingButton = inline || !draft.show_button;
+  const buttonLookReason = inline
+    ? "Sans effet dans une page : le formulaire s'affiche directement, sans bouton."
+    : !draft.show_button
+      ? "Sans effet : le bouton flottant est masqué."
+      : null;
+
   return (
     <Card className="xl:col-span-2">
       <CardHeader>
@@ -217,8 +231,12 @@ function SettingsCard({
             </Label>
             <p className="text-sm text-muted-foreground">
               {draft.enabled
-                ? "Le bouton s'affiche sur votre site."
-                : "Le bouton n'apparaît plus sur votre site, même si le code y reste collé."}
+                ? inline
+                  ? "Le formulaire s'affiche sur votre site."
+                  : "Le bouton s'affiche sur votre site."
+                : inline
+                  ? "Le formulaire n'apparaît plus sur votre site, même si le code y reste collé."
+                  : "Le bouton n'apparaît plus sur votre site, même si le code y reste collé."}
             </p>
           </div>
           <Switch id="widget-enabled" checked={draft.enabled} onCheckedChange={(enabled) => set({ enabled })} />
@@ -280,7 +298,7 @@ function SettingsCard({
           {!hexValid && <p className="pl-7 text-sm text-destructive">Saisissez une couleur au format #RRGGBB.</p>}
         </div>
 
-        <div className="space-y-2">
+        <div className={cn("space-y-2", noFloatingButton && "opacity-60")}>
           <Label htmlFor="widget-text" className="font-medium">
             Texte du bouton
           </Label>
@@ -289,16 +307,20 @@ function SettingsCard({
             value={draft.button_text ?? ""}
             placeholder={DEFAULT_BUTTON_TEXT}
             maxLength={MAX_BUTTON_TEXT}
+            disabled={noFloatingButton}
             onChange={(e) => set({ button_text: e.target.value })}
           />
-          <p className="text-sm text-muted-foreground">Laissé vide : « {DEFAULT_BUTTON_TEXT} ».</p>
+          <p className="text-sm text-muted-foreground">
+            {buttonLookReason ?? `Laissé vide : « ${DEFAULT_BUTTON_TEXT} ».`}
+          </p>
         </div>
 
-        <div className="space-y-2">
+        <div className={cn("space-y-2", noFloatingButton && "opacity-60")}>
           <Label className="font-medium">Position du bouton</Label>
           <ToggleGroup
             type="single"
             variant="outline"
+            disabled={noFloatingButton}
             value={draft.position}
             onValueChange={(v) => v && set({ position: v as WidgetSettings["position"] })}
             className="justify-start"
@@ -306,29 +328,34 @@ function SettingsCard({
             <ToggleGroupItem value="bottom-left">En bas à gauche</ToggleGroupItem>
             <ToggleGroupItem value="bottom-right">En bas à droite</ToggleGroupItem>
           </ToggleGroup>
+          {buttonLookReason && <p className="text-sm text-muted-foreground">{buttonLookReason}</p>}
         </div>
 
-        <div className="flex items-center justify-between gap-4 rounded-md border px-4 py-3">
+        <div className={cn("flex items-center justify-between gap-4 rounded-md border px-4 py-3", inline && "opacity-60")}>
           <div className="space-y-1">
             <Label htmlFor="widget-show-button" className="font-medium">
               Bouton flottant
             </Label>
             <p className="text-sm text-muted-foreground">
-              {draft.show_button
-                ? "Affiché en bas de chaque page de votre site."
-                : "Masqué : la réservation s'ouvre seulement depuis vos propres boutons."}
+              {inline
+                ? "Sans effet dans une page : le formulaire s'affiche directement, sans bouton."
+                : draft.show_button
+                  ? "Affiché en bas de chaque page de votre site."
+                  : "Masqué : la réservation s'ouvre seulement depuis vos propres boutons."}
             </p>
           </div>
           <Switch
             id="widget-show-button"
+            disabled={inline}
             checked={draft.show_button}
             onCheckedChange={(show_button) => set({ show_button })}
           />
         </div>
 
-        <div className="space-y-2">
+        <div className={cn("space-y-2", inline && "opacity-60")}>
           <Label className="font-medium">Ouverture automatique</Label>
           <Select
+            disabled={inline}
             value={String(draft.auto_open_seconds)}
             onValueChange={(v) => set({ auto_open_seconds: Number(v) })}
           >
@@ -344,7 +371,9 @@ function SettingsCard({
             </SelectContent>
           </Select>
           <p className="text-sm text-muted-foreground">
-            La fenêtre s'ouvre seule quand un visiteur arrive sur votre site, une fois par visite.
+            {inline
+              ? "Sans effet dans une page : il n'y a pas de fenêtre à ouvrir."
+              : "La fenêtre s'ouvre seule quand un visiteur arrive sur votre site, une fois par visite."}
           </p>
         </div>
 
@@ -382,9 +411,18 @@ function useDebounced<T>(value: T, delay: number): T {
   return debounced;
 }
 
-function PreviewCard({ view, draft }: { view: WidgetView; draft: WidgetSettings }) {
+function PreviewCard({
+  view,
+  draft,
+  mode,
+  onModeChange,
+}: {
+  view: WidgetView;
+  draft: WidgetSettings;
+  mode: PreviewMode;
+  onModeChange: (m: PreviewMode) => void;
+}) {
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
-  const [mode, setMode] = useState<PreviewMode>("button");
   const url = useDebounced(widgetPreviewUrl(view.preview_url, view.slug, draft, mode), 600);
 
   return (
@@ -395,7 +433,7 @@ function PreviewCard({ view, draft }: { view: WidgetView; draft: WidgetSettings 
           <CardDescription>Votre site, avec le widget tel que vos clients le verront.</CardDescription>
         </div>
         <div className="flex flex-wrap gap-2">
-          <ToggleGroup type="single" size="sm" variant="outline" value={mode} onValueChange={(v) => v && setMode(v as PreviewMode)}>
+          <ToggleGroup type="single" size="sm" variant="outline" value={mode} onValueChange={(v) => v && onModeChange(v as PreviewMode)}>
             <ToggleGroupItem value="button">Bouton</ToggleGroupItem>
             <ToggleGroupItem value="inline">Dans une page</ToggleGroupItem>
           </ToggleGroup>
