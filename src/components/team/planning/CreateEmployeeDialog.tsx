@@ -25,6 +25,7 @@ import {
   validateEmployeeHrForm,
   type EmployeeHrForm,
 } from "@/components/team/employeeHrFields";
+import { PhoneField } from "@/components/shared/PhoneField";
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
@@ -164,11 +165,7 @@ export function CreateEmployeeDialog({ open, onOpenChange, userId }: CreateEmplo
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="create-emp-phone" className="text-xs">Téléphone</Label>
-              <Input
-                id="create-emp-phone"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-              />
+              <PhoneField id="create-emp-phone" value={phone} onChange={setPhone} />
             </div>
           </div>
 

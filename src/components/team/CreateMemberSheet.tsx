@@ -28,6 +28,7 @@ import { usersApi, planningPositionsApi, planningRefsApi, rolesApi } from "@/ser
 import { getUserErrorMessage, isApiHttpError } from "@/services/apiClient";
 import { qk } from "@/lib/queryKeys";
 import type { CreateUserRequest } from "@/types/adminUsers";
+import { PhoneField } from "@/components/shared/PhoneField";
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
@@ -235,12 +236,7 @@ function CreateForm({ onSuccess }: { onSuccess: () => void }) {
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="create-tel" className="text-xs">Téléphone</Label>
-            <Input
-              id="create-tel"
-              type="tel"
-              value={tel}
-              onChange={(e) => setTel(e.target.value)}
-            />
+            <PhoneField id="create-tel" value={tel} onChange={setTel} />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
             <Label htmlFor="create-pw" className="text-xs">

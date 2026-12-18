@@ -6,6 +6,8 @@ import { publicTunnelApi } from '@/services/publicTunnelApi';
 import type { CompanyCandidate, ResolveCompaniesResponse } from '@/types/signupTunnel';
 import { Building2, CheckCircle2 } from 'lucide-react';
 import type { TunnelState } from './tunnelState';
+import { PhoneField } from "@/components/shared/PhoneField";
+import { resolvePhoneCountry, toE164 } from "@/lib/phone";
 
 interface ScreenEstablishmentProps {
   state: TunnelState;
@@ -48,7 +50,7 @@ export const ScreenEstablishment = ({ state, onNext, onBack }: ScreenEstablishme
     setCountry(parsed.country || 'FR');
     if (parsed.lat != null) setLat(parsed.lat);
     if (parsed.lng != null) setLng(parsed.lng);
-    setPhone(parsed.phone || phone);
+    setPhone(toE164(parsed.phone, resolvePhoneCountry(parsed.country)) || phone);
     setPlaceId(parsed.place_id);
     setCandidates([]);
     setManualEntry(false);
@@ -207,14 +209,7 @@ export const ScreenEstablishment = ({ state, onNext, onBack }: ScreenEstablishme
 
       <div className="space-y-2">
         <Label htmlFor="phone">Téléphone de l'établissement</Label>
-        <Input
-          id="phone"
-          type="tel"
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-          placeholder="+33 6 00 00 00 00"
-          required
-        />
+        <PhoneField id="phone" value={phone} onChange={setPhone} defaultCountry={country} placeholder="6 00 00 00 00" />
       </div>
 
       {error && <p className="text-sm text-destructive">{error}</p>}

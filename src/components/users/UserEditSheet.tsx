@@ -30,6 +30,7 @@ import { permissionsConfig, activityTypeLabels } from '@/config/usersConfig';
 import { useToast } from '@/hooks/use-toast';
 import { format, isToday, isYesterday, parseISO } from 'date-fns';
 import { fr } from 'date-fns/locale';
+import { PhoneField } from "@/components/shared/PhoneField";
 
 const formSchema = z.object({
   first_name: z.string().min(1, 'Le prénom est requis'),
@@ -233,7 +234,7 @@ export function UserEditSheet({ user, open, onOpenChange, onSuccess }: UserEditS
                       <FormItem>
                         <FormLabel>Téléphone</FormLabel>
                         <FormControl>
-                          <Input {...field} />
+                          <PhoneField id="user-phone" value={field.value} onChange={field.onChange} onBlur={field.onBlur} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>

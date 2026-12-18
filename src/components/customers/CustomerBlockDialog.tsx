@@ -27,6 +27,7 @@ import {
   describeBlockCustomerError,
   type Customer,
 } from '@/services/customersService';
+import { PhoneField } from "@/components/shared/PhoneField";
 
 const MAX_COMMENT_LENGTH = 255;
 
@@ -141,14 +142,7 @@ export function CustomerBlockDialog({ open, onOpenChange, customer, onBlocked }:
             <>
               <div className="space-y-2">
                 <Label htmlFor="block-phone">Téléphone *</Label>
-                <Input
-                  id="block-phone"
-                  inputMode="tel"
-                  placeholder="06 12 34 56 78"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  autoFocus
-                />
+                <PhoneField id="block-phone" placeholder="6 12 34 56 78" value={phone} onChange={setPhone} autoFocus />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">

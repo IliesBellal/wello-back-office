@@ -39,6 +39,7 @@ import {
   placeFromParsed,
   type PlaceFields,
 } from "@/lib/establishmentForm";
+import { PhoneField } from "@/components/shared/PhoneField";
 
 /** IDs de la table `packages` — voir docs/audit-parcours-onboarding.md. */
 const PACKAGES = [
@@ -205,7 +206,7 @@ export const CreateEstablishmentDialog = ({ open, onOpenChange }: CreateEstablis
                   <FormItem>
                     <FormLabel>Téléphone</FormLabel>
                     <FormControl>
-                      <Input placeholder="+33 6 00 00 00 00" {...field} />
+                      <PhoneField id="establishment-tel" placeholder="6 00 00 00 00" value={field.value} onChange={field.onChange} onBlur={field.onBlur} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

@@ -28,6 +28,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { createCustomer, describeCreateCustomerError } from '@/services/customersService';
 import type { CustomerManualImportInput } from '@/types/customerImport';
+import { PhoneField } from "@/components/shared/PhoneField";
 
 /**
  * Mêmes règles que la saisie manuelle en masse
@@ -220,7 +221,7 @@ export function CustomerCreateSheet({ open, onOpenChange, onCreated }: CustomerC
               <FormItem>
                 <FormLabel>Téléphone</FormLabel>
                 <FormControl>
-                  <Input placeholder="06 12 34 56 78" {...field} />
+                  <PhoneField id="customer-phone" placeholder="6 12 34 56 78" value={field.value} onChange={field.onChange} onBlur={field.onBlur} />
                 </FormControl>
                 <FormMessage />
               </FormItem>

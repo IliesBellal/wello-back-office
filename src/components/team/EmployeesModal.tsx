@@ -36,6 +36,7 @@ import {
   validateEmployeeHrForm,
   type EmployeeHrForm,
 } from "@/components/team/employeeHrFields";
+import { PhoneField } from "@/components/shared/PhoneField";
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
@@ -403,7 +404,7 @@ function EmployeeDetail({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="edit-emp-phone" className="text-xs">Téléphone</Label>
-            <Input id="edit-emp-phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <PhoneField id="edit-emp-phone" value={phone} onChange={setPhone} />
           </div>
         </div>
 
