@@ -15,3 +15,17 @@ describe('transformPromotionForAPI — prix individuels', () => {
     ]);
   });
 });
+
+describe('transformPromotionForAPI — canaux de vente', () => {
+  it('envoie la sélection de canaux telle quelle', () => {
+    expect(transformPromotionForAPI({ channels: ['POS', 'KIOSK'] }).channels).toEqual(['POS', 'KIOSK']);
+  });
+
+  it('liste vide = tous les canaux (envoyée, pour retirer une limitation)', () => {
+    expect(transformPromotionForAPI({ channels: [] }).channels).toEqual([]);
+  });
+
+  it('champ absent = canaux inchangés (rien envoyé)', () => {
+    expect('channels' in transformPromotionForAPI({ name: 'x' })).toBe(false);
+  });
+});

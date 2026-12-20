@@ -2,6 +2,8 @@ export type DiscountType = 'percentage' | 'fixed';
 export type DiscountUnit = 'NEWPRICE' | 'PERCENTAGE' | 'CURRENCY';
 export type OrderType = 'IN' | 'TAKE_AWAY' | 'DELIVERY' | string;
 export type MinOrderUnit = 'QUANTITY' | string;
+/** Canal de vente : caisse, borne, ScanNOrder. */
+export type SalesChannel = 'POS' | 'KIOSK' | 'SNO';
 
 export interface TimeSlot {
   day: DayOfWeek;
@@ -35,6 +37,7 @@ export interface DiscountResponse {
   discount_desc: string;
   preferred_order: number;
   order_type: OrderType; // "IN TAKE_AWAY DELIVERY" or individual
+  channels?: SalesChannel[] | null; // null = tous les canaux
   discount_value: number | null;
   discount_unit: DiscountUnit;
   valid_from: string; // ISO 8601
@@ -71,6 +74,7 @@ export interface Promotion {
   product_prices?: Record<string, number>; // Maps product_id to price in cents for NEWPRICE
   // Additional fields from API response
   order_type?: OrderType;
+  channels?: SalesChannel[]; // absent ou vide = tous les canaux
   min_order_value?: number;
   min_order_unit?: MinOrderUnit;
   max_discount_value?: number; // Optional max discount cap

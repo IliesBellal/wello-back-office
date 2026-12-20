@@ -147,6 +147,7 @@ function mapDiscountResponseToPromotion(discount: DiscountResponse): Promotion {
     product_ids: product_ids.length > 0 ? product_ids : undefined,
     product_prices: Object.keys(product_prices).length > 0 ? product_prices : undefined,
     order_type: discount.order_type,
+    channels: discount.channels && discount.channels.length > 0 ? discount.channels : undefined,
     min_order_value: discount.min_order_value,
     min_order_unit: discount.min_order_unit,
     discounted_quantity: discount.discounted_quantity,
@@ -173,6 +174,8 @@ export function transformPromotionForAPI(promo: Omit<Promotion, 'id'> | Partial<
   if (promo.preferred_order !== undefined) payload.preferred_order = promo.preferred_order;
   if (promo.code !== undefined) payload.discount_code = promo.code || null;
   if (promo.order_type !== undefined) payload.order_type = promo.order_type || null;
+  // Canaux : liste vide ou les trois = tous les canaux (l'API range alors NULL).
+  if (promo.channels !== undefined) payload.channels = promo.channels;
   if (promo.value !== undefined) payload.discount_value = promo.value;
   if (promo.discount_unit !== undefined) payload.discount_unit = promo.discount_unit;
   if (promo.start_date !== undefined) {

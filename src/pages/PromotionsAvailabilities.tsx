@@ -55,6 +55,7 @@ import { Category } from '@/types/menu';
 import { CategorizedProductPicker } from '@/components/shared/CategorizedProductPicker';
 import { useToast } from '@/hooks/use-toast';
 import { formatCents } from '@/lib/money';
+import { SALES_CHANNELS, channelsLabel, effectiveChannels, toggleChannel } from '@/utils/promotionChannels';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -87,6 +88,7 @@ const emptyPromotion = (): Omit<Promotion, 'id'> => ({
   min_order_value: 0,
   min_order_unit: 'QUANTITY',
   order_type: '',
+  channels: [],
   is_cumulative: false,
   is_time_limited: false,
   available: true,
@@ -484,6 +486,32 @@ function PromotionFormDialog({
                       : types.filter(t => t !== option.value);
                     set('order_type', updated.join(' '));
                   }}
+                />
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <div className="space-y-1">
+          <Label>Canaux de vente</Label>
+          <p className="text-xs text-muted-foreground">
+            Où la promotion s'applique. Au moins un canal reste activé.
+          </p>
+        </div>
+        <div className="space-y-2">
+          {SALES_CHANNELS.map(option => {
+            const active = effectiveChannels(form.channels);
+            const isChecked = active.includes(option.value);
+            return (
+              <div key={option.value} className="flex items-center justify-between gap-3">
+                <Label htmlFor={`channel-${option.value}`} className="cursor-pointer font-normal">{option.label}</Label>
+                <Switch
+                  id={`channel-${option.value}`}
+                  checked={isChecked}
+                  disabled={isChecked && active.length === 1}
+                  onCheckedChange={checked => set('channels', toggleChannel(form.channels, option.value, checked))}
                 />
               </div>
             );
@@ -1026,6 +1054,13 @@ function PromotionsTab() {
                   {promo.order_type && (
                     <div className="text-xs bg-muted px-2.5 py-1 rounded-full font-medium">
                       {promo.order_type}
+                    </div>
+                  )}
+
+                  {/* Canaux de vente : affichés seulement si la promotion est limitée */}
+                  {channelsLabel(promo.channels) && (
+                    <div className="text-xs bg-muted px-2.5 py-1 rounded-full font-medium">
+                      {channelsLabel(promo.channels)}
                     </div>
                   )}
                 </div>
