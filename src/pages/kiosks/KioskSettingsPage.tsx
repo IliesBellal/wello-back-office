@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { ChoiceCard } from '@/components/shared/ChoiceCard';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select,
@@ -21,7 +22,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { ImageIcon, Loader2, Trash2, Video } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -421,10 +421,13 @@ function KioskSettingsPageContent() {
                       control={commandForm.control}
                       name="fulfillment_dine_in"
                       render={({ field }) => (
-                        <FormItem className="flex items-center justify-between rounded-md border p-3">
-                          <FormLabel className="font-normal">Sur place</FormLabel>
+                        <FormItem>
                           <FormControl>
-                            <Switch checked={field.value} onCheckedChange={field.onChange} />
+                            <ChoiceCard
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              title="Sur place"
+                            />
                           </FormControl>
                         </FormItem>
                       )}
@@ -434,10 +437,13 @@ function KioskSettingsPageContent() {
                       control={commandForm.control}
                       name="fulfillment_take_away"
                       render={({ field }) => (
-                        <FormItem className="flex items-center justify-between rounded-md border p-3">
-                          <FormLabel className="font-normal">À emporter</FormLabel>
+                        <FormItem>
                           <FormControl>
-                            <Switch checked={field.value} onCheckedChange={field.onChange} />
+                            <ChoiceCard
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              title="À emporter"
+                            />
                           </FormControl>
                         </FormItem>
                       )}
@@ -501,15 +507,22 @@ function KioskSettingsPageContent() {
                         </FormItem>
                       )}
                     />
+                  </div>
+
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-semibold text-foreground">Moyens de paiement</h3>
 
                     <FormField
                       control={commandForm.control}
                       name="pay_at_counter_enabled"
                       render={({ field }) => (
-                        <FormItem className="flex items-center justify-between rounded-md border p-3">
-                          <FormLabel className="font-normal">Paiement en caisse</FormLabel>
+                        <FormItem>
                           <FormControl>
-                            <Switch checked={field.value} onCheckedChange={field.onChange} />
+                            <ChoiceCard
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              title="Paiement en caisse"
+                            />
                           </FormControl>
                         </FormItem>
                       )}
@@ -519,17 +532,15 @@ function KioskSettingsPageContent() {
                       control={commandForm.control}
                       name="card_payment_enabled"
                       render={({ field }) => (
-                        <FormItem className="flex items-center justify-between rounded-md border p-3">
-                          <FormLabel className="font-normal text-muted-foreground">Paiement par carte</FormLabel>
+                        <FormItem>
                           <FormControl>
-                            <Tooltip>
-                              <TooltipTrigger asChild>
-                                <span>
-                                  <Switch checked={field.value} onCheckedChange={field.onChange} disabled />
-                                </span>
-                              </TooltipTrigger>
-                              <TooltipContent>Disponible prochainement</TooltipContent>
-                            </Tooltip>
+                            <ChoiceCard
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              title="Paiement par carte"
+                              description="Disponible prochainement"
+                              disabled
+                            />
                           </FormControl>
                         </FormItem>
                       )}

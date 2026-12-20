@@ -10,6 +10,7 @@ import { PageContainer } from "@/components/shared";
 import { GoogleReviewRequestSettings } from "@/components/reviews/GoogleReviewRequestSettings";
 import { GuaranteeSettingsCard } from "@/components/reservations/GuaranteeSettingsCard";
 import { TableModeSettingsCard } from "@/components/reservations/TableModeSettingsCard";
+import { ChoiceCard } from "@/components/shared/ChoiceCard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -938,68 +939,62 @@ const ReservationsSettingsPageContent = () => {
             </CardHeader>
             <CardContent className="space-y-4">
               {daySchedules.map((schedule) => (
-                <div key={schedule.day} className="space-y-3 rounded-md border p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-medium">{dayLabels[schedule.day]}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {schedule.enabled ? `${schedule.shifts.length} shift(s)` : "Désactivé"}
-                      </p>
-                    </div>
-                    <Switch
-                      checked={schedule.enabled}
-                      onCheckedChange={(checked) => toggleDay(schedule.day, checked)}
-                    />
-                  </div>
-
-                  {schedule.enabled && (
-                    <div className="space-y-3">
-                      {schedule.shifts.map((shift) => (
-                        <div key={shift.uid} className="grid gap-2 rounded-md border p-3 md:grid-cols-12 md:items-end">
-                          <div className="md:col-span-3">
-                            <Label>Premier booking</Label>
-                            <Input
-                              type="time"
-                              value={shift.first_booking_time}
-                              onChange={(event) => updateShift(schedule.day, shift.uid, "first_booking_time", event.target.value)}
-                            />
-                          </div>
-                          <div className="md:col-span-3">
-                            <Label>Dernier booking</Label>
-                            <Input
-                              type="time"
-                              value={shift.last_booking_time}
-                              onChange={(event) => updateShift(schedule.day, shift.uid, "last_booking_time", event.target.value)}
-                            />
-                          </div>
-                          <div className="md:col-span-3">
-                            <Label>Capacité</Label>
-                            <Input
-                              type="number"
-                              min={0}
-                              value={shift.booking_capacity}
-                              onChange={(event) => updateShift(schedule.day, shift.uid, "booking_capacity", Number(event.target.value || 0))}
-                            />
-                          </div>
-                          <div className="md:col-span-3 flex justify-end">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => removeShift(schedule.day, shift.uid)}
-                            >
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                          </div>
+                <ChoiceCard
+                  key={schedule.day}
+                  checked={schedule.enabled}
+                  onCheckedChange={(checked) => toggleDay(schedule.day, checked)}
+                  title={dayLabels[schedule.day]}
+                  description={schedule.enabled ? `${schedule.shifts.length} shift(s)` : undefined}
+                  trailing={
+                    !schedule.enabled && <span className="text-sm leading-5 text-muted-foreground">Désactivé</span>
+                  }
+                >
+                  <div className="space-y-3">
+                    {schedule.shifts.map((shift) => (
+                      <div key={shift.uid} className="grid gap-2 rounded-md border p-3 md:grid-cols-12 md:items-end">
+                        <div className="md:col-span-3">
+                          <Label>Premier booking</Label>
+                          <Input
+                            type="time"
+                            value={shift.first_booking_time}
+                            onChange={(event) => updateShift(schedule.day, shift.uid, "first_booking_time", event.target.value)}
+                          />
                         </div>
-                      ))}
+                        <div className="md:col-span-3">
+                          <Label>Dernier booking</Label>
+                          <Input
+                            type="time"
+                            value={shift.last_booking_time}
+                            onChange={(event) => updateShift(schedule.day, shift.uid, "last_booking_time", event.target.value)}
+                          />
+                        </div>
+                        <div className="md:col-span-3">
+                          <Label>Capacité</Label>
+                          <Input
+                            type="number"
+                            min={0}
+                            value={shift.booking_capacity}
+                            onChange={(event) => updateShift(schedule.day, shift.uid, "booking_capacity", Number(event.target.value || 0))}
+                          />
+                        </div>
+                        <div className="md:col-span-3 flex justify-end">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeShift(schedule.day, shift.uid)}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
 
-                      <Button variant="outline" size="sm" onClick={() => addShift(schedule.day)}>
-                        <Plus className="mr-2 h-4 w-4" />
-                        Ajouter un shift
-                      </Button>
-                    </div>
-                  )}
-                </div>
+                    <Button variant="outline" size="sm" onClick={() => addShift(schedule.day)}>
+                      <Plus className="mr-2 h-4 w-4" />
+                      Ajouter un shift
+                    </Button>
+                  </div>
+                </ChoiceCard>
               ))}
 
               <div className="flex justify-end">

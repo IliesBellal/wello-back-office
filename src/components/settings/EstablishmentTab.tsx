@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ChoiceCard } from "@/components/shared/ChoiceCard";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -388,54 +389,31 @@ export const EstablishmentTab = () => {
                 <Utensils className="h-5 w-5" />
                 Modes de commandes
               </CardTitle>
-              <CardDescription>Activez ou désactivez les modes de service</CardDescription>
+              <CardDescription>Cochez les modes de service proposés</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
-                {/* Sur Place */}
-                <div className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors">
-                  <div className="flex-1">
-                    <p className="font-medium text-foreground flex items-center gap-2">
-                      <Utensils className="h-4 w-4" />
-                      Sur Place
-                    </p>
-                    <p className="text-sm text-muted-foreground mt-1">Les clients peuvent manger sur place</p>
-                  </div>
-                  <Switch
-                    checked={formData.ordering.active_on_site}
-                    onCheckedChange={(checked) => handleFieldChange('ordering', 'active_on_site', checked)}
-                  />
-                </div>
-
-                {/* A Emporter */}
-                <div className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors">
-                  <div className="flex-1">
-                    <p className="font-medium text-foreground flex items-center gap-2">
-                      <Package className="h-4 w-4" />
-                      A Emporter
-                    </p>
-                    <p className="text-sm text-muted-foreground mt-1">Les clients peuvent retirer leur commande</p>
-                  </div>
-                  <Switch
-                    checked={formData.ordering.active_takeaway}
-                    onCheckedChange={(checked) => handleFieldChange('ordering', 'active_takeaway', checked)}
-                  />
-                </div>
-
-                {/* Livraison */}
-                <div className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50 transition-colors">
-                  <div className="flex-1">
-                    <p className="font-medium text-foreground flex items-center gap-2">
-                      <Truck className="h-4 w-4" />
-                      Livraison
-                    </p>
-                    <p className="text-sm text-muted-foreground mt-1">Livraison disponible aux clients</p>
-                  </div>
-                  <Switch
-                    checked={formData.ordering.active_delivery}
-                    onCheckedChange={(checked) => handleFieldChange('ordering', 'active_delivery', checked)}
-                  />
-                </div>
+              <div className="space-y-3">
+                <ChoiceCard
+                  checked={Boolean(formData.ordering.active_on_site)}
+                  onCheckedChange={(checked) => handleFieldChange('ordering', 'active_on_site', checked)}
+                  icon={<Utensils className="h-4 w-4" />}
+                  title="Sur place"
+                  description="Les clients peuvent manger sur place"
+                />
+                <ChoiceCard
+                  checked={Boolean(formData.ordering.active_takeaway)}
+                  onCheckedChange={(checked) => handleFieldChange('ordering', 'active_takeaway', checked)}
+                  icon={<Package className="h-4 w-4" />}
+                  title="À emporter"
+                  description="Les clients peuvent retirer leur commande"
+                />
+                <ChoiceCard
+                  checked={Boolean(formData.ordering.active_delivery)}
+                  onCheckedChange={(checked) => handleFieldChange('ordering', 'active_delivery', checked)}
+                  icon={<Truck className="h-4 w-4" />}
+                  title="Livraison"
+                  description="Livraison disponible aux clients"
+                />
               </div>
             </CardContent>
           </Card>

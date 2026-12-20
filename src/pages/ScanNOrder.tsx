@@ -13,6 +13,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { Checkbox } from '@/components/ui/checkbox';
+import { ChoiceCard } from '@/components/shared/ChoiceCard';
 import { DashboardLayout } from '@/components/dashboard/DashboardLayout';
 import { TabSystem, PageContainer, ConfirmDialog } from '@/components/shared';
 import { StripeStatusCard } from '@/components/integrations/StripeStatusCard';
@@ -651,130 +653,77 @@ export default function ScanNOrder() {
   const renderModesTab = () => (
     <div className="w-full max-w-7xl mx-auto px-6 md:px-8 py-10">
       {/* Grille de sections: 3 colonnes sur desktop */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
-        {/* À emporter Card */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Mode à emporter</CardTitle>
-            <CardDescription>Activez et configurez ce mode</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="takeaway-enabled">Activer</Label>
-              <Switch
-                id="takeaway-enabled"
-                checked={config?.takeaway_enabled || false}
-                onCheckedChange={(checked) =>
-                  handleConfigChange('takeaway_enabled', checked)
-                }
-              />
-            </div>
-            {config?.takeaway_enabled && (
-              <div className="flex items-center justify-between border-t pt-4">
-                <Label htmlFor="takeaway-auto-accept">Acceptation auto</Label>
-                <Switch
-                  id="takeaway-auto-accept"
-                  checked={config?.takeaway_auto_accept || false}
-                  onCheckedChange={(checked) =>
-                    handleConfigChange('takeaway_auto_accept', checked)
-                  }
-                />
-              </div>
-            )}
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 items-start gap-10 md:grid-cols-3">
+        {/* Modes : cocher un mode ouvre ses réglages */}
+        <ChoiceCard
+          checked={config?.takeaway_enabled || false}
+          onCheckedChange={(checked) => handleConfigChange('takeaway_enabled', checked)}
+          title="Mode à emporter"
+          description="Les clients commandent et retirent leur commande"
+        >
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <Checkbox
+              id="takeaway-auto-accept"
+              checked={config?.takeaway_auto_accept || false}
+              onCheckedChange={(checked) => handleConfigChange('takeaway_auto_accept', checked === true)}
+            />
+            Acceptation automatique
+          </label>
+        </ChoiceCard>
 
-        {/* Livraison Card */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Mode livraison</CardTitle>
-            <CardDescription>Activez et configurez ce mode</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="delivery-enabled">Activer</Label>
-              <Switch
-                id="delivery-enabled"
-                checked={config?.delivery_enabled || false}
-                onCheckedChange={(checked) =>
-                  handleConfigChange('delivery_enabled', checked)
-                }
+        <ChoiceCard
+          checked={config?.delivery_enabled || false}
+          onCheckedChange={(checked) => handleConfigChange('delivery_enabled', checked)}
+          title="Mode livraison"
+          description="Livraison disponible aux clients"
+        >
+          <div className="space-y-3">
+            <label className="flex cursor-pointer items-center gap-2 text-sm">
+              <Checkbox
+                id="delivery-auto-accept"
+                checked={config?.delivery_auto_accept || false}
+                onCheckedChange={(checked) => handleConfigChange('delivery_auto_accept', checked === true)}
+              />
+              Acceptation automatique
+            </label>
+            <div>
+              <Label htmlFor="delivery-distance" className="mb-1 block text-xs">
+                Distance max (km)
+              </Label>
+              <Input
+                id="delivery-distance"
+                type="number"
+                min="0"
+                step="0.5"
+                className="max-w-[10rem] bg-card"
+                value={config?.delivery_distance_limit || 0}
+                onChange={(e) => handleConfigChange('delivery_distance_limit', parseFloat(e.target.value))}
               />
             </div>
-            {config?.delivery_enabled && (
-              <>
-                <div className="flex items-center justify-between border-t pt-4">
-                  <Label htmlFor="delivery-auto-accept">Acceptation auto</Label>
-                  <Switch
-                    id="delivery-auto-accept"
-                    checked={config?.delivery_auto_accept || false}
-                    onCheckedChange={(checked) =>
-                      handleConfigChange('delivery_auto_accept', checked)
-                    }
-                  />
-                </div>
-                <div className="border-t pt-4">
-                  <Label htmlFor="delivery-distance" className="block text-sm font-medium mb-2">
-                    Distance max (km)
-                  </Label>
-                  <Input
-                    id="delivery-distance"
-                    type="number"
-                    min="0"
-                    step="0.5"
-                    value={config?.delivery_distance_limit || 0}
-                    onChange={(e) =>
-                      handleConfigChange(
-                        'delivery_distance_limit',
-                        parseFloat(e.target.value)
-                      )
-                    }
-                  />
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
+          </div>
+        </ChoiceCard>
 
-        {/* Commandes programmées Card */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Commandes programmées</CardTitle>
-            <CardDescription>Permettre la programmation</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="scheduled-enabled">Activer</Label>
-              <Switch
-                id="scheduled-enabled"
-                checked={config?.scheduled_orders_enabled || false}
-                onCheckedChange={(checked) =>
-                  handleConfigChange('scheduled_orders_enabled', checked)
-                }
-              />
-            </div>
-            {config?.scheduled_orders_enabled && (
-              <div className="border-t pt-4">
-                <Label htmlFor="scheduled-days-max" className="block text-sm font-medium mb-2">
-                  Jours max en avance
-                </Label>
-                <Input
-                  id="scheduled-days-max"
-                  type="number"
-                  min="1"
-                  max="90"
-                  value={config?.scheduled_orders_max_days || 7}
-                  onChange={(e) =>
-                    handleConfigChange(
-                      'scheduled_orders_max_days',
-                      parseInt(e.target.value)
-                    )
-                  }
-                />
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <ChoiceCard
+          checked={config?.scheduled_orders_enabled || false}
+          onCheckedChange={(checked) => handleConfigChange('scheduled_orders_enabled', checked)}
+          title="Commandes programmées"
+          description="Permettre la programmation"
+        >
+          <div>
+            <Label htmlFor="scheduled-days-max" className="mb-1 block text-xs">
+              Jours max en avance
+            </Label>
+            <Input
+              id="scheduled-days-max"
+              type="number"
+              min="1"
+              max="90"
+              className="max-w-[10rem] bg-card"
+              value={config?.scheduled_orders_max_days || 7}
+              onChange={(e) => handleConfigChange('scheduled_orders_max_days', parseInt(e.target.value))}
+            />
+          </div>
+        </ChoiceCard>
       </div>
 
       {/* Commande à table (QR codes des tables) */}
