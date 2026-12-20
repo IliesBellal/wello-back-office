@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
+import { ChoiceCard } from "@/components/shared/ChoiceCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { Clock, Copy, Plus, Trash2, Users } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { HourOfOperation, HourOfOperationPayload } from "@/types/settings";
@@ -261,18 +261,17 @@ export const OpeningHours = ({
         const dayLabel = DAYS_OF_WEEK.find((d) => d.value === schedule.day)?.label ?? "";
 
         return (
-          <div key={schedule.day} className="rounded-lg border p-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <Switch
-                  checked={schedule.enabled}
-                  disabled={isBusy}
-                  onCheckedChange={(checked) => handleToggleDay(schedule.day, checked)}
-                />
-                <span className="font-medium text-sm">{dayLabel}</span>
-              </div>
-
-              {schedule.enabled && (
+          <ChoiceCard
+            key={schedule.day}
+            checked={schedule.enabled}
+            disabled={isBusy}
+            onCheckedChange={(checked) => handleToggleDay(schedule.day, checked)}
+            title={dayLabel}
+            trailing={
+              !schedule.enabled && <span className="text-sm leading-5 text-muted-foreground">Fermé</span>
+            }
+            action={
+              schedule.enabled && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -283,68 +282,66 @@ export const OpeningHours = ({
                   <Copy className="h-3.5 w-3.5" />
                   Copier à tous
                 </Button>
-              )}
-            </div>
-
-            {schedule.enabled && (
-              <div className="mt-3 space-y-2">
-                {schedule.slots.map((slot, slotIndex) => (
-                  <div key={slotIndex} className="flex flex-wrap items-center gap-2">
-                    <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
+              )
+            }
+          >
+            <div className="space-y-2">
+              {schedule.slots.map((slot, slotIndex) => (
+                <div key={slotIndex} className="flex flex-wrap items-center gap-2">
+                  <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <Input
+                    type="time"
+                    className="w-28"
+                    value={slot.hour_from}
+                    disabled={isBusy}
+                    onChange={(e) => handleSlotChange(schedule.day, slotIndex, "hour_from", e.target.value)}
+                  />
+                  <span className="text-sm text-muted-foreground">à</span>
+                  <Input
+                    type="time"
+                    className="w-28"
+                    value={slot.hour_to}
+                    disabled={isBusy}
+                    onChange={(e) => handleSlotChange(schedule.day, slotIndex, "hour_to", e.target.value)}
+                  />
+                  <div className="flex items-center gap-1">
+                    <Users className="h-4 w-4 shrink-0 text-muted-foreground" />
                     <Input
-                      type="time"
-                      className="w-32"
-                      value={slot.hour_from}
+                      type="number"
+                      min={0}
+                      className="w-16"
+                      value={slot.booking_capacity}
                       disabled={isBusy}
-                      onChange={(e) => handleSlotChange(schedule.day, slotIndex, "hour_from", e.target.value)}
+                      onChange={(e) => handleSlotChange(schedule.day, slotIndex, "booking_capacity", Number(e.target.value || 0))}
                     />
-                    <span className="text-sm text-muted-foreground">à</span>
-                    <Input
-                      type="time"
-                      className="w-32"
-                      value={slot.hour_to}
-                      disabled={isBusy}
-                      onChange={(e) => handleSlotChange(schedule.day, slotIndex, "hour_to", e.target.value)}
-                    />
-                    <div className="flex items-center gap-1">
-                      <Users className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      <Input
-                        type="number"
-                        min={0}
-                        className="w-20"
-                        value={slot.booking_capacity}
-                        disabled={isBusy}
-                        onChange={(e) => handleSlotChange(schedule.day, slotIndex, "booking_capacity", Number(e.target.value || 0))}
-                      />
-                      <span className="text-xs text-muted-foreground">couverts</span>
-                    </div>
-                    {schedule.slots.length > 1 && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8"
-                        disabled={isBusy}
-                        onClick={() => handleRemoveSlot(schedule.day, slotIndex)}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    )}
+                    <span className="text-xs text-muted-foreground">couverts</span>
                   </div>
-                ))}
+                  {schedule.slots.length > 1 && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      disabled={isBusy}
+                      onClick={() => handleRemoveSlot(schedule.day, slotIndex)}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  )}
+                </div>
+              ))}
 
-                <Button
-                  variant="link"
-                  size="sm"
-                  className="h-auto gap-1 px-0 text-xs"
-                  disabled={isBusy}
-                  onClick={() => handleAddSlot(schedule.day)}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Ajouter un créneau
-                </Button>
-              </div>
-            )}
-          </div>
+              <Button
+                variant="link"
+                size="sm"
+                className="h-auto gap-1 px-0 text-xs"
+                disabled={isBusy}
+                onClick={() => handleAddSlot(schedule.day)}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Ajouter un créneau
+              </Button>
+            </div>
+          </ChoiceCard>
         );
       })}
 
