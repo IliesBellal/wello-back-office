@@ -187,6 +187,22 @@ describe("publishFloorPlan", () => {
     await expect(publishFloorPlan(emptyPayload)).rejects.toThrow(/L'enregistrement du plan a échoué/);
   });
 
+  it("remonte la liste des tables fautives renvoyée par l'API", async () => {
+    const details = ["Table « B2 » : largeur 10 hors limites (40 à 300)", "Table « C3 » : angle 360 hors limites (0 à 359)"];
+    api.post.mockRejectedValueOnce(httpError(422, { status: "invalid_table_geometry", details }));
+
+    const error = await publishFloorPlan(emptyPayload).catch((e) => e);
+
+    expect(error).toBeInstanceOf(PlanPublishError);
+    expect(error.code).toBe("invalid_table_geometry");
+    expect(error.details).toEqual(details);
+  });
+
+  it("n'a aucun détail quand l'API n'en envoie pas", async () => {
+    api.post.mockRejectedValueOnce(httpError(422, { status: "invalid_table_geometry" }));
+    await expect(publishFloorPlan(emptyPayload)).rejects.toMatchObject({ details: [] });
+  });
+
   it("laisse passer une erreur qui n'est pas une réponse HTTP (réseau, bug)", async () => {
     const boom = new TypeError("Failed to fetch");
     api.post.mockRejectedValue(boom);

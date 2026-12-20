@@ -202,12 +202,15 @@ const PUBLISH_ERROR_MESSAGES: Record<string, string> = {
 export class PlanPublishError extends Error {
   readonly code?: string;
   readonly httpStatus?: number;
+  /** Une ligne par élément fautif (« Table « A12 » : largeur 10 hors limites… »). */
+  readonly details: string[];
 
-  constructor(message: string, code?: string, httpStatus?: number) {
+  constructor(message: string, code?: string, httpStatus?: number, details: string[] = []) {
     super(message);
     this.name = "PlanPublishError";
     this.code = code;
     this.httpStatus = httpStatus;
+    this.details = details;
   }
 
   /** La publication a été refusée parce qu'un autre utilisateur a publié entre-temps. */
@@ -218,10 +221,11 @@ export class PlanPublishError extends Error {
 
 const toPublishError = (error: unknown): unknown => {
   if (!isApiHttpError(error)) return error;
-  const body = error.responseBody as { status?: unknown } | undefined;
+  const body = error.responseBody as { status?: unknown; details?: unknown } | undefined;
   const code = typeof body?.status === "string" ? body.status : undefined;
   const message = (code && PUBLISH_ERROR_MESSAGES[code]) || "L'enregistrement du plan a échoué. Réessayez.";
-  return new PlanPublishError(message, code, error.status);
+  const details = Array.isArray(body?.details) ? body.details.filter((d): d is string => typeof d === "string") : [];
+  return new PlanPublishError(message, code, error.status, details);
 };
 
 // ============= Mock (VITE_USE_MOCK=true) =============

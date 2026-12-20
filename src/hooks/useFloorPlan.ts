@@ -249,7 +249,13 @@ export function useFloorPlan() {
       if (error instanceof PlanPublishError && error.isConflict) {
         setConflict(true);
       } else {
-        toast.error(error instanceof PlanPublishError ? error.message : "Erreur lors de l'enregistrement du plan");
+        const details = error instanceof PlanPublishError ? error.details : [];
+        toast.error(
+          error instanceof PlanPublishError ? error.message : "Erreur lors de l'enregistrement du plan",
+          details.length > 0
+            ? { description: details.join('\n'), duration: 15000, style: { whiteSpace: 'pre-line' } }
+            : undefined,
+        );
       }
       return false;
     } finally {
