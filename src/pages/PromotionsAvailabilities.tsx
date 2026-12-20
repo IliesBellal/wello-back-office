@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
+import { ChoiceCard } from '@/components/shared/ChoiceCard';
+import { DayTimeSlotsCard } from '@/components/promotions/DayTimeSlotsCard';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -467,27 +469,23 @@ function PromotionFormDialog({
         <Label>Type de commande</Label>
         <div className="space-y-2">
           {[
-            { id: 'order-in', value: 'IN', label: 'Sur place' },
-            { id: 'order-takeaway', value: 'TAKE_AWAY', label: 'À emporter' },
-            { id: 'order-delivery', value: 'DELIVERY', label: 'Livraison' }
+            { value: 'IN', label: 'Sur place' },
+            { value: 'TAKE_AWAY', label: 'À emporter' },
+            { value: 'DELIVERY', label: 'Livraison' },
           ].map(option => {
             const orderTypes = (form.order_type ?? '').split(' ').filter(Boolean);
-            const isChecked = orderTypes.includes(option.value);
             return (
-              <div key={option.id} className="flex items-center justify-between gap-3">
-                <Label htmlFor={option.id} className="cursor-pointer font-normal">{option.label}</Label>
-                <Switch
-                  id={option.id}
-                  checked={isChecked}
-                  onCheckedChange={checked => {
-                    const types = (form.order_type ?? '').split(' ').filter(Boolean);
-                    const updated = checked
-                      ? [...types, option.value]
-                      : types.filter(t => t !== option.value);
-                    set('order_type', updated.join(' '));
-                  }}
-                />
-              </div>
+              <ChoiceCard
+                key={option.value}
+                checked={orderTypes.includes(option.value)}
+                onCheckedChange={checked => {
+                  const updated = checked
+                    ? [...orderTypes, option.value]
+                    : orderTypes.filter(t => t !== option.value);
+                  set('order_type', updated.join(' '));
+                }}
+                title={option.label}
+              />
             );
           })}
         </div>
@@ -505,15 +503,13 @@ function PromotionFormDialog({
             const active = effectiveChannels(form.channels);
             const isChecked = active.includes(option.value);
             return (
-              <div key={option.value} className="flex items-center justify-between gap-3">
-                <Label htmlFor={`channel-${option.value}`} className="cursor-pointer font-normal">{option.label}</Label>
-                <Switch
-                  id={`channel-${option.value}`}
-                  checked={isChecked}
-                  disabled={isChecked && active.length === 1}
-                  onCheckedChange={checked => set('channels', toggleChannel(form.channels, option.value, checked))}
-                />
-              </div>
+              <ChoiceCard
+                key={option.value}
+                checked={isChecked}
+                disabled={isChecked && active.length === 1}
+                onCheckedChange={checked => set('channels', toggleChannel(form.channels, option.value, checked))}
+                title={option.label}
+              />
             );
           })}
         </div>
@@ -615,98 +611,24 @@ function PromotionFormDialog({
         {/* Sections par jour */}
         {isTimeRestricted && (
           <div className="space-y-3">
-            {ALL_DAYS.map(dayObj => {
-              const schedules = getSchedulesForDay(dayObj.key);
-              const isEnabled = schedules.length > 0;
-              
-              return (
-            <div key={dayObj.key} className="border border-border rounded-lg p-4">
-              {/* Header avec jour et switch */}
-              <div className="flex items-center justify-between mb-3 pb-2 border-b border-border">
-                <div className="flex items-center gap-3">
-                  <Switch
-                    id={`day-${dayObj.key}`}
-                    checked={isEnabled}
-                    onCheckedChange={v => {
-                      if (v) {
-                        addScheduleForDay(dayObj.key);
-                      } else {
-                        const updated = form.time_slots?.filter(s => s.day !== dayObj.key) ?? [];
-                        set('time_slots', updated);
-                      }
-                    }}
-                  />
-                  <Label htmlFor={`day-${dayObj.key}`} className="cursor-pointer font-medium">
-                    {dayObj.label}
-                  </Label>
-                </div>
-                
-                {/* Copier à tous */}
-                {isEnabled && (
-                  <button
-                    onClick={() => copySchedulesToAllDays(dayObj.key)}
-                    className="text-xs text-primary hover:underline cursor-pointer font-medium"
-                  >
-                    Copier à tous
-                  </button>
-                )}
-              </div>
-
-              {/* Schedules pour ce jour */}
-              {isEnabled && (
-                <div className="space-y-2">
-                  {schedules.map((schedule, idx) => (
-                    <div key={`${dayObj.key}-${idx}`} className="space-y-1">
-                      <div className="flex gap-2 items-end">
-                        <div className="flex-1 min-w-0 space-y-1">
-                          <Label className="text-xs">Début</Label>
-                          <Input
-                            type="time"
-                            value={schedule.start_time}
-                            onChange={e => updateSchedule(dayObj.key, idx, 'start_time', e.target.value)}
-                            className="h-8 text-sm"
-                          />
-                        </div>
-
-                        <div className="flex-1 min-w-0 space-y-1">
-                          <Label className="text-xs">Fin</Label>
-                          <Input
-                            type="time"
-                            value={schedule.end_time}
-                            onChange={e => updateSchedule(dayObj.key, idx, 'end_time', e.target.value)}
-                            className="h-8 text-sm"
-                          />
-                        </div>
-
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-destructive hover:text-destructive"
-                          onClick={() => removeSchedule(dayObj.key, idx)}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                      {!isValidTimeSlot(schedule) && (
-                        <p className="text-xs text-destructive">{TIME_SLOT_ERROR}</p>
-                      )}
-                    </div>
-                  ))}
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => addScheduleForDay(dayObj.key)}
-                  >
-                    <Plus className="w-4 h-4 mr-2" />
-                    Ajouter un créneau
-                  </Button>
-                </div>
-              )}
-            </div>
-          );
-        })}
+            {ALL_DAYS.map(dayObj => (
+              <DayTimeSlotsCard
+                key={dayObj.key}
+                label={dayObj.label}
+                slots={getSchedulesForDay(dayObj.key)}
+                onToggle={v => {
+                  if (v) {
+                    addScheduleForDay(dayObj.key);
+                  } else {
+                    set('time_slots', form.time_slots?.filter(s => s.day !== dayObj.key) ?? []);
+                  }
+                }}
+                onAddSlot={() => addScheduleForDay(dayObj.key)}
+                onRemoveSlot={idx => removeSchedule(dayObj.key, idx)}
+                onChangeSlot={(idx, field, value) => updateSchedule(dayObj.key, idx, field, value)}
+                onCopyToAll={() => copySchedulesToAllDays(dayObj.key)}
+              />
+            ))}
           </div>
         )}
       </div>
@@ -1301,98 +1223,24 @@ function AvailabilityFormDialog({
     return (
       <div className="space-y-4">
         {/* Sections par jour */}
-        {ALL_DAYS.map(dayObj => {
-          const schedules = getSchedulesForDay(dayObj.key);
-          const isEnabled = schedules.length > 0;
-          
-          return (
-            <div key={dayObj.key} className="border border-border rounded-lg p-4">
-              {/* Header avec jour et switch */}
-              <div className="flex items-center justify-between mb-3 pb-2 border-b border-border">
-                <div className="flex items-center gap-3">
-                  <Switch
-                    id={`day-${dayObj.key}`}
-                    checked={isEnabled}
-                    onCheckedChange={v => {
-                      if (v) {
-                        addScheduleForDay(dayObj.key);
-                      } else {
-                        const updated = form.time_slots?.filter(s => s.day !== dayObj.key) ?? [];
-                        set('time_slots', updated);
-                      }
-                    }}
-                  />
-                  <Label htmlFor={`day-${dayObj.key}`} className="cursor-pointer font-medium">
-                    {dayObj.label}
-                  </Label>
-                </div>
-                
-                {/* Copier à tous */}
-                {isEnabled && (
-                  <button
-                    onClick={() => copySchedulesToAllDays(dayObj.key)}
-                    className="text-xs text-primary hover:underline cursor-pointer font-medium"
-                  >
-                    Copier à tous
-                  </button>
-                )}
-              </div>
-
-              {/* Schedules pour ce jour */}
-              {isEnabled && (
-                <div className="space-y-2">
-                  {schedules.map((schedule, idx) => (
-                    <div key={`${dayObj.key}-${idx}`} className="space-y-1">
-                      <div className="flex gap-2 items-end">
-                        <div className="flex-1 min-w-0 space-y-1">
-                          <Label className="text-xs">Début</Label>
-                          <Input
-                            type="time"
-                            value={schedule.start_time}
-                            onChange={e => updateSchedule(dayObj.key, idx, 'start_time', e.target.value)}
-                            className="h-8 text-sm"
-                          />
-                        </div>
-
-                        <div className="flex-1 min-w-0 space-y-1">
-                          <Label className="text-xs">Fin</Label>
-                          <Input
-                            type="time"
-                            value={schedule.end_time}
-                            onChange={e => updateSchedule(dayObj.key, idx, 'end_time', e.target.value)}
-                            className="h-8 text-sm"
-                          />
-                        </div>
-
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 text-destructive hover:text-destructive"
-                          onClick={() => removeSchedule(dayObj.key, idx)}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                      {!isValidTimeSlot(schedule) && (
-                        <p className="text-xs text-destructive">{TIME_SLOT_ERROR}</p>
-                      )}
-                    </div>
-                  ))}
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    onClick={() => addScheduleForDay(dayObj.key)}
-                  >
-                    <Plus className="w-4 h-4 mr-2" />
-                    Ajouter un créneau
-                  </Button>
-                </div>
-              )}
-            </div>
-          );
-        })}
+        {ALL_DAYS.map(dayObj => (
+        <DayTimeSlotsCard
+              key={dayObj.key}
+              label={dayObj.label}
+              slots={getSchedulesForDay(dayObj.key)}
+              onToggle={v => {
+                if (v) {
+                  addScheduleForDay(dayObj.key);
+                } else {
+                  set('time_slots', form.time_slots?.filter(s => s.day !== dayObj.key) ?? []);
+                }
+              }}
+              onAddSlot={() => addScheduleForDay(dayObj.key)}
+              onRemoveSlot={idx => removeSchedule(dayObj.key, idx)}
+              onChangeSlot={(idx, field, value) => updateSchedule(dayObj.key, idx, field, value)}
+              onCopyToAll={() => copySchedulesToAllDays(dayObj.key)}
+            />
+        ))}
       </div>
     );
   };
