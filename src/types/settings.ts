@@ -126,16 +126,24 @@ export interface HourOfOperation {
   valid_from: string;
   valid_to?: string | null;
   enabled: boolean;
+  // false : plage ouverte (commande, ScanNOrder…) qui n'accepte aucune
+  // réservation. Absent (ancienne API) = true.
+  bookings_enabled?: boolean;
 }
 
+// Les réglages de réservation (places, première / dernière heure,
+// réservations acceptées) se règlent dans Réservations › Paramètres ›
+// Créneaux. L'écran des horaires d'ouverture ne les envoie qu'à la création
+// d'une plage, pour reporter ceux de la plage d'origine ; absents = inchangés.
 export interface HourOfOperationPayload {
   day_of_week_from: number;
   day_of_week_to: number;
   hour_from: string;
   hour_to: string;
-  booking_capacity: number;
+  booking_capacity?: number;
   first_booking_time?: string | null;
   last_booking_time?: string | null;
+  bookings_enabled?: boolean;
   valid_from: string;
   valid_to?: string | null;
 }

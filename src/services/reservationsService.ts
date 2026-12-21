@@ -212,20 +212,20 @@ export interface BookingHour {
   valid_from?: string;
   valid_to?: string;
   enabled: boolean;
+  // false : plage ouverte sans réservations. Absent (ancienne API) = true.
+  bookings_enabled?: boolean;
 }
 
+// Réglages de réservation d'une plage d'ouverture existante
+// (PUT /bookings/settings/hours). Les jours et heures d'ouverture ne se
+// modifient que dans Établissement › Horaires d'ouvertures. Champ absent =
+// inchangé ; heure "" = la réservation suit la plage d'ouverture.
 export interface BookingHourPatch {
-  id?: string;
-  day_of_week_from: number;
-  day_of_week_to: number;
-  hour_from: string;
-  hour_to: string;
+  id: string;
   booking_capacity?: number;
   first_booking_time?: string;
   last_booking_time?: string;
-  valid_from?: string;
-  valid_to?: string;
-  enabled?: boolean;
+  bookings_enabled?: boolean;
 }
 
 export interface DenyBookingRequest {
@@ -506,6 +506,32 @@ export const getBookingHours = async (): Promise<BookingHour[]> => {
   const response = await apiClient.get<WelloApiResponse<Record<string, unknown>>>(`${BOOKINGS_BASE}/settings/hours`);
   const data = unwrapBookingsData<{ hours?: BookingHour[] }>(response);
   return Array.isArray(data.hours) ? data.hours : [];
+};
+
+// Réservations à venir dont l'heure d'arrivée ne tombe plus dans aucune plage
+// d'ouverture (GET /bookings/settings/hours/outside), signalées après un
+// changement d'horaires. start : heure locale "AAAA-MM-JJ HH:MM".
+export interface OutsideOpeningBooking {
+  booking_id: string;
+  booking_number: string;
+  start: string;
+  party_size: number;
+  customer_name: string;
+  status: string;
+}
+
+export interface OutsideOpeningResult {
+  bookings: OutsideOpeningBooking[];
+  truncated: boolean;
+}
+
+export const getBookingsOutsideOpening = async (): Promise<OutsideOpeningResult> => {
+  const response = await apiClient.get<WelloApiResponse<Record<string, unknown>>>(`${BOOKINGS_BASE}/settings/hours/outside`);
+  const data = unwrapBookingsData<{ bookings?: OutsideOpeningBooking[]; truncated?: boolean }>(response);
+  return {
+    bookings: Array.isArray(data.bookings) ? data.bookings : [],
+    truncated: Boolean(data.truncated),
+  };
 };
 
 export const putBookingHours = async (hours: BookingHourPatch[]): Promise<BookingHour[]> => {

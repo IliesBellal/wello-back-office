@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -9,8 +9,8 @@ import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { PageContainer } from "@/components/shared";
 import { GoogleReviewRequestSettings } from "@/components/reviews/GoogleReviewRequestSettings";
 import { GuaranteeSettingsCard } from "@/components/reservations/GuaranteeSettingsCard";
+import { BookingWindowsCard } from "@/components/reservations/BookingWindowsCard";
 import { TableModeSettingsCard } from "@/components/reservations/TableModeSettingsCard";
-import { ChoiceCard } from "@/components/shared/ChoiceCard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,28 +26,15 @@ import { qk } from "@/lib/queryKeys";
 import {
   createBookingDurationRule,
   deleteBookingDurationRule,
-  getBookingHours,
   getBookingSettings,
   listBookingDurationRules,
   patchBookingDurationRule,
-  putBookingHours,
   putBookingSettings,
-  type BookingHour,
-  type BookingHourPatch,
   type BookingSettings,
   type PutBookingSettingsRequest,
 } from "@/services/reservationsService";
 import { AlertTriangle, Plus, Trash2 } from "lucide-react";
 
-const dayLabels: Record<number, string> = {
-  1: "Lundi",
-  2: "Mardi",
-  3: "Mercredi",
-  4: "Jeudi",
-  5: "Vendredi",
-  6: "Samedi",
-  7: "Dimanche",
-};
 
 interface EditableDurationRule {
   rule_id: string;
@@ -56,21 +43,6 @@ interface EditableDurationRule {
   duration_minutes: number;
   enabled: boolean;
   isNew?: boolean;
-}
-
-interface DayShift {
-  uid: string;
-  id?: string;
-  first_booking_time: string;
-  last_booking_time: string;
-  booking_capacity: number;
-  enabled: boolean;
-}
-
-interface DaySchedule {
-  day: number;
-  enabled: boolean;
-  shifts: DayShift[];
 }
 
 const generalSchema = z.object({
@@ -86,22 +58,6 @@ const generalSchema = z.object({
 
 type GeneralFormValues = z.infer<typeof generalSchema>;
 
-const toTimeInput = (value?: string): string => {
-  if (!value) {
-    return "12:00";
-  }
-
-  if (value.length >= 5) {
-    return value.slice(0, 5);
-  }
-
-  return value;
-};
-
-const toApiTime = (value: string): string => {
-  return value.length === 5 ? `${value}:00` : value;
-};
-
 const hasOverlap = (rules: Array<Pick<EditableDurationRule, "rule_id" | "min_party_size" | "max_party_size">>): boolean => {
   const sorted = [...rules].sort((left, right) => left.min_party_size - right.min_party_size);
 
@@ -115,76 +71,6 @@ const hasOverlap = (rules: Array<Pick<EditableDurationRule, "rule_id" | "min_par
 
   return false;
 };
-
-const toDaySchedules = (hours: BookingHour[]): DaySchedule[] => {
-  const byDay = new Map<number, DayShift[]>();
-
-  for (let day = 1; day <= 7; day += 1) {
-    byDay.set(day, []);
-  }
-
-  hours.forEach((hour, hourIndex) => {
-    const from = Math.max(1, hour.day_of_week_from);
-    const to = Math.min(7, hour.day_of_week_to);
-
-    for (let day = from; day <= to; day += 1) {
-      const shifts = byDay.get(day) ?? [];
-      shifts.push({
-        uid: `${hour.id}-${day}-${hourIndex}`,
-        id: hour.id,
-        first_booking_time: toTimeInput(hour.first_booking_time ?? hour.hour_from),
-        last_booking_time: toTimeInput(hour.last_booking_time ?? hour.hour_to),
-        booking_capacity: hour.booking_capacity ?? 0,
-        enabled: hour.enabled,
-      });
-      byDay.set(day, shifts);
-    }
-  });
-
-  return Array.from({ length: 7 }, (_, index) => {
-    const day = index + 1;
-    const shifts = byDay.get(day) ?? [];
-    return {
-      day,
-      enabled: shifts.length > 0,
-      shifts,
-    };
-  });
-};
-
-const toHoursPayload = (days: DaySchedule[]): BookingHourPatch[] => {
-  const payload: BookingHourPatch[] = [];
-
-  days.forEach((day) => {
-    if (!day.enabled) {
-      return;
-    }
-
-    day.shifts.forEach((shift) => {
-      payload.push({
-        id: shift.id,
-        day_of_week_from: day.day,
-        day_of_week_to: day.day,
-        hour_from: toApiTime(shift.first_booking_time),
-        hour_to: toApiTime(shift.last_booking_time),
-        first_booking_time: toApiTime(shift.first_booking_time),
-        last_booking_time: toApiTime(shift.last_booking_time),
-        booking_capacity: shift.booking_capacity,
-        enabled: shift.enabled,
-      });
-    });
-  });
-
-  return payload;
-};
-
-const defaultShift = (day: number): DayShift => ({
-  uid: `new-${day}-${Date.now()}`,
-  first_booking_time: "12:00",
-  last_booking_time: "14:00",
-  booking_capacity: 0,
-  enabled: true,
-});
 
 const ReservationsSettingsPage = () => {
   const { canManageBookings } = usePermissions();
@@ -204,7 +90,6 @@ const ReservationsSettingsPageContent = () => {
   const queryClient = useQueryClient();
 
   const [durationRules, setDurationRules] = useState<EditableDurationRule[]>([]);
-  const [daySchedules, setDaySchedules] = useState<DaySchedule[]>([]);
 
   const settingsQuery = useQuery({
     queryKey: qk.reservations.settings,
@@ -214,11 +99,6 @@ const ReservationsSettingsPageContent = () => {
   const rulesQuery = useQuery({
     queryKey: qk.reservations.durationRules,
     queryFn: listBookingDurationRules,
-  });
-
-  const hoursQuery = useQuery({
-    queryKey: qk.reservations.hours,
-    queryFn: getBookingHours,
   });
 
   const form = useForm<GeneralFormValues>({
@@ -263,14 +143,6 @@ const ReservationsSettingsPageContent = () => {
     setDurationRules(mappedRules);
   }, [rulesQuery.data]);
 
-  useEffect(() => {
-    if (!hoursQuery.data) {
-      return;
-    }
-
-    setDaySchedules(toDaySchedules(hoursQuery.data));
-  }, [hoursQuery.data]);
-
   const settingsMutation = useMutation({
     mutationFn: (payload: PutBookingSettingsRequest) => putBookingSettings(payload),
     onSuccess: (updated) => {
@@ -286,22 +158,14 @@ const ReservationsSettingsPageContent = () => {
     },
   });
 
-  const saveHoursMutation = useMutation({
-    mutationFn: (payload: BookingHourPatch[]) => putBookingHours(payload),
-    onSuccess: (hours) => {
-      toast({ title: "Horaires enregistrés" });
-      queryClient.setQueryData(qk.reservations.hours, hours);
-    },
-    onError: () => {
-      toast({
-        title: "Erreur",
-        description: "Impossible d'enregistrer les horaires.",
-        variant: "destructive",
-      });
-    },
-  });
+  const isLoading = settingsQuery.isLoading || rulesQuery.isLoading;
 
-  const isLoading = settingsQuery.isLoading || rulesQuery.isLoading || hoursQuery.isLoading;
+  // Lien « Modifier les créneaux de réservation » des horaires d'ouverture.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (isLoading || !hash) return;
+    document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [hash, isLoading]);
 
   const capacityWarning = settingsQuery.data?.capacity_warning ?? false;
   const physicalCapacity = settingsQuery.data?.physical_capacity ?? 0;
@@ -522,111 +386,6 @@ const ReservationsSettingsPageContent = () => {
     }
   };
 
-  const toggleDay = (day: number, enabled: boolean) => {
-    setDaySchedules((previous) => previous.map((schedule) => {
-      if (schedule.day !== day) {
-        return schedule;
-      }
-
-      if (enabled && schedule.shifts.length === 0) {
-        return {
-          ...schedule,
-          enabled,
-          shifts: [defaultShift(day)],
-        };
-      }
-
-      return {
-        ...schedule,
-        enabled,
-      };
-    }));
-  };
-
-  const addShift = (day: number) => {
-    setDaySchedules((previous) => previous.map((schedule) => {
-      if (schedule.day !== day) {
-        return schedule;
-      }
-
-      return {
-        ...schedule,
-        enabled: true,
-        shifts: [...schedule.shifts, defaultShift(day)],
-      };
-    }));
-  };
-
-  const removeShift = (day: number, shiftUid: string) => {
-    setDaySchedules((previous) => previous.map((schedule) => {
-      if (schedule.day !== day) {
-        return schedule;
-      }
-
-      return {
-        ...schedule,
-        shifts: schedule.shifts.filter((shift) => shift.uid !== shiftUid),
-      };
-    }));
-  };
-
-  const updateShift = (
-    day: number,
-    shiftUid: string,
-    field: keyof Omit<DayShift, "uid" | "id">,
-    value: string | number | boolean,
-  ) => {
-    setDaySchedules((previous) => previous.map((schedule) => {
-      if (schedule.day !== day) {
-        return schedule;
-      }
-
-      return {
-        ...schedule,
-        shifts: schedule.shifts.map((shift) => {
-          if (shift.uid !== shiftUid) {
-            return shift;
-          }
-
-          return {
-            ...shift,
-            [field]: value,
-          };
-        }),
-      };
-    }));
-  };
-
-  const saveHours = () => {
-    for (const day of daySchedules) {
-      if (!day.enabled) {
-        continue;
-      }
-
-      for (const shift of day.shifts) {
-        if (!shift.first_booking_time || !shift.last_booking_time) {
-          toast({
-            title: "Validation",
-            description: `Renseignez les horaires pour ${dayLabels[day.day]}.`,
-            variant: "destructive",
-          });
-          return;
-        }
-
-        if (shift.first_booking_time >= shift.last_booking_time) {
-          toast({
-            title: "Validation",
-            description: `Le premier horaire doit être avant le dernier (${dayLabels[day.day]}).`,
-            variant: "destructive",
-          });
-          return;
-        }
-      }
-    }
-
-    const payload = toHoursPayload(daySchedules);
-    saveHoursMutation.mutate(payload);
-  };
 
   if (isLoading) {
     return (
@@ -932,78 +691,7 @@ const ReservationsSettingsPageContent = () => {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>Horaires</CardTitle>
-              <CardDescription>Activez les jours et configurez les shifts de réservation.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {daySchedules.map((schedule) => (
-                <ChoiceCard
-                  key={schedule.day}
-                  checked={schedule.enabled}
-                  onCheckedChange={(checked) => toggleDay(schedule.day, checked)}
-                  title={dayLabels[schedule.day]}
-                  description={schedule.enabled ? `${schedule.shifts.length} shift(s)` : undefined}
-                  trailing={
-                    !schedule.enabled && <span className="text-sm leading-5 text-muted-foreground">Désactivé</span>
-                  }
-                >
-                  <div className="space-y-3">
-                    {schedule.shifts.map((shift) => (
-                      <div key={shift.uid} className="grid gap-2 rounded-md border p-3 md:grid-cols-12 md:items-end">
-                        <div className="md:col-span-3">
-                          <Label>Premier booking</Label>
-                          <Input
-                            type="time"
-                            value={shift.first_booking_time}
-                            onChange={(event) => updateShift(schedule.day, shift.uid, "first_booking_time", event.target.value)}
-                          />
-                        </div>
-                        <div className="md:col-span-3">
-                          <Label>Dernier booking</Label>
-                          <Input
-                            type="time"
-                            value={shift.last_booking_time}
-                            onChange={(event) => updateShift(schedule.day, shift.uid, "last_booking_time", event.target.value)}
-                          />
-                        </div>
-                        <div className="md:col-span-3">
-                          <Label>Capacité</Label>
-                          <Input
-                            type="number"
-                            min={0}
-                            value={shift.booking_capacity}
-                            onChange={(event) => updateShift(schedule.day, shift.uid, "booking_capacity", Number(event.target.value || 0))}
-                          />
-                        </div>
-                        <div className="md:col-span-3 flex justify-end">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => removeShift(schedule.day, shift.uid)}
-                          >
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-
-                    <Button variant="outline" size="sm" onClick={() => addShift(schedule.day)}>
-                      <Plus className="mr-2 h-4 w-4" />
-                      Ajouter un shift
-                    </Button>
-                  </div>
-                </ChoiceCard>
-              ))}
-
-              <div className="flex justify-end">
-                <Button onClick={saveHours} disabled={saveHoursMutation.isPending}>
-                  {saveHoursMutation.isPending ? "Enregistrement..." : "Enregistrer les horaires"}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+          <BookingWindowsCard />
 
           <TableModeSettingsCard />
 

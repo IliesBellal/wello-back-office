@@ -207,6 +207,7 @@ export const settingsService = {
       () => {
         const created: HourOfOperation = {
           ...payload,
+          booking_capacity: payload.booking_capacity ?? 0,
           id: String(Date.now()),
           enabled: true,
         };
@@ -227,8 +228,13 @@ export const settingsService = {
     logAPI('PATCH', `/pos/settings/hours_of_operations/${hourId}`, payload);
     return withMock(
       () => {
+        const previous = mockEstablishmentSettings.hours_of_operations.find((hour) => hour.id === hourId);
         const updated: HourOfOperation = {
+          ...previous,
           ...payload,
+          booking_capacity: payload.booking_capacity ?? previous?.booking_capacity ?? 0,
+          first_booking_time: payload.first_booking_time ?? previous?.first_booking_time ?? null,
+          last_booking_time: payload.last_booking_time ?? previous?.last_booking_time ?? null,
           id: hourId,
           enabled: true,
         };

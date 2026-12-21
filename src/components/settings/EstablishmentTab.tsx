@@ -4,6 +4,7 @@ import { ChoiceCard } from "@/components/shared/ChoiceCard";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { useSearchParams } from "react-router-dom";
 import { Store, ShoppingCart, Clock, Calendar, Utensils, Package, Truck, Lock, Sparkles, ImagePlus, Users, Smartphone, Monitor, MapPin, CreditCard, MessageSquare } from "lucide-react";
 import { useEstablishmentSettings, useVacationPeriods } from "@/hooks/useSettings";
 import { TabSystem } from "@/components/shared/TabSystem";
@@ -85,7 +86,10 @@ export const EstablishmentTab = () => {
     deleteVacationPeriod,
   } = useVacationPeriods();
   const [formData, setFormData] = useState<EstablishmentSettings | null>(null);
-  const [activeTab, setActiveTab] = useState<string>("general");
+  // ?tab=hours : lien « Modifier les horaires d'ouverture » des paramètres de
+  // réservation.
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState<string>(() => searchParams.get("tab") || "general");
   const [pendingLogoFile, setPendingLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
