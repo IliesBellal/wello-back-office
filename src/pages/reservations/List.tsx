@@ -23,6 +23,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { qk } from "@/lib/queryKeys";
 import { BookingGuaranteePanel } from "@/components/reservations/BookingGuaranteePanel";
+import { BookingHistoryPanel } from "@/components/reservations/BookingHistoryPanel";
 import { GuaranteesToProcessCard } from "@/components/reservations/GuaranteesToProcessCard";
 import { GuaranteeListBadge } from "@/components/reservations/GuaranteeListBadge";
 import { bookingSourceClassName, bookingSourceLabel } from "@/components/reservations/bookingSourceLabels";
@@ -425,6 +426,11 @@ function BookingDetailsSheet({ bookingId, open, onOpenChange }: BookingDetailsSh
                 </div>
               </div>
             </div>
+
+            <BookingHistoryPanel
+              bookingId={detail.booking_id}
+              tableName={(id) => locationOptions.find((location) => location.location_id === id)?.location_name}
+            />
           </div>
         )}
       </SheetContent>

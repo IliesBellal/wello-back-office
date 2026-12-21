@@ -204,6 +204,8 @@ export const qk = {
     all: ["reservations"] as const,
     list: (filters?: Record<string, unknown>) => ["reservations", "list", filters ?? {}] as const,
     detail: (bookingId: string) => ["reservations", "detail", bookingId] as const,
+    // Sous la fiche : rafraîchi avec elle après chaque action.
+    history: (bookingId: string) => ["reservations", "detail", bookingId, "history"] as const,
     settings: ["reservations", "settings"] as const,
     durationRules: ["reservations", "duration-rules"] as const,
     hours: ["reservations", "hours"] as const,

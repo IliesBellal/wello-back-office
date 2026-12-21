@@ -620,3 +620,23 @@ export const getReservationServiceWindows = async (): Promise<ReservationService
 export const getReservationAreas = async (): Promise<ReservationArea[]> => {
   return [];
 };
+// Historique d'une réservation (GET /bookings/{booking_id}/history,
+// ib-welloresto-api docs/reservation-tables-v2.md §2). Aucune donnée
+// personnelle du client : identifiants et écarts seulement.
+export interface BookingHistoryEvent {
+  id: string;
+  event_type: string;
+  source?: string;
+  actor_id?: string;
+  actor_name?: string;
+  metadata?: Record<string, unknown>;
+  created_at: string;
+}
+
+export const getBookingHistory = async (bookingId: string): Promise<BookingHistoryEvent[]> => {
+  const response = await apiClient.get<WelloApiResponse<Record<string, unknown>>>(
+    `${BOOKINGS_BASE}/${encodeURIComponent(bookingId)}/history`
+  );
+  const data = unwrapBookingsData<{ events?: BookingHistoryEvent[] }>(response);
+  return Array.isArray(data.events) ? data.events : [];
+};

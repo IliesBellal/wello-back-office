@@ -25,7 +25,8 @@ import {
   parseEurosToCents,
   type GuaranteeDetail,
 } from "@/services/bookingGuaranteeService";
-import { formatDateTime, historyLine } from "./guaranteeHistory";
+import { qk } from "@/lib/queryKeys";
+import { formatDateTime } from "./guaranteeHistory";
 import { GUARANTEES_TO_PROCESS_KEY, guaranteeDetailKey, guaranteeStatusClassName } from "./guaranteeTexts";
 
 // Empreinte bancaire d'une réservation : état, historique et actions du
@@ -72,6 +73,8 @@ export function GuaranteeDetailView({ bookingId, detail }: { bookingId: string; 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: guaranteeDetailKey(bookingId) });
     queryClient.invalidateQueries({ queryKey: GUARANTEES_TO_PROCESS_KEY });
+    // Les événements de l'empreinte figurent dans l'historique de la fiche.
+    queryClient.invalidateQueries({ queryKey: qk.reservations.history(bookingId) });
   };
 
   const fail = (title: string) => (error: unknown) => {
@@ -266,20 +269,6 @@ export function GuaranteeDetailView({ bookingId, detail }: { bookingId: string; 
           {release.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {planned ? "Annuler le prélèvement" : "Libérer la carte"}
         </Button>
-      )}
-
-      {detail.history.length > 0 && (
-        <div className="space-y-2">
-          <h4 className="text-xs font-semibold uppercase text-muted-foreground">Historique</h4>
-          <ul className="space-y-1.5 text-sm">
-            {[...detail.history].reverse().map((item, index) => (
-              <li key={`${item.event_type}-${item.created_at}-${index}`} className="flex gap-3">
-                <span className="shrink-0 tabular-nums text-muted-foreground">{formatDateTime(item.created_at)}</span>
-                <span>{historyLine(item)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
       )}
 
       <AlertDialog open={pending !== null} onOpenChange={(open) => !open && setPending(null)}>

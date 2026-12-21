@@ -145,8 +145,8 @@ describe('GuaranteeDetailView', () => {
     expect(html).toContain('Libérer la carte');
     expect(html).not.toContain('Envoyer un lien de paiement');
     expect(html).not.toContain('Rembourser');
-    expect(html).toContain('Prélèvement refusé 80,00 € depuis le back-office');
-    expect(html).toContain('Carte enregistrée par le client<');
+    // Historique de l'empreinte : dans celui de la fiche (BookingHistoryPanel).
+    expect(html).not.toContain('Prélèvement refusé');
   });
 
   it('refus de la banque : lien de paiement proposé', () => {
