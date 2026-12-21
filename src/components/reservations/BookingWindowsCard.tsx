@@ -111,7 +111,12 @@ const errorMessage = (error: unknown): string => {
   return "Impossible d'enregistrer les créneaux de réservation.";
 };
 
-export function BookingWindowsCard() {
+interface BookingWindowsCardProps {
+  /** Mode « tables » : places calculées à partir des tables (lecture seule) ; null en mode couverts. */
+  tableSeats?: number | null;
+}
+
+export function BookingWindowsCard({ tableSeats = null }: BookingWindowsCardProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const hoursQuery = useQuery({ queryKey: qk.reservations.hours, queryFn: getBookingHours });
@@ -238,13 +243,24 @@ export function BookingWindowsCard() {
                 </div>
                 <div className="space-y-1">
                   <Label>Places</Label>
-                  <Input
-                    type="number"
-                    min={0}
-                    value={window.capacity}
-                    onChange={(event) => update(window.id, { capacity: Number(event.target.value || 0) })}
-                  />
-                  <p className="text-xs text-muted-foreground">Couverts présents en même temps</p>
+                  {tableSeats === null ? (
+                    <>
+                      <Input
+                        type="number"
+                        min={0}
+                        value={window.capacity}
+                        onChange={(event) => update(window.id, { capacity: Number(event.target.value || 0) })}
+                      />
+                      <p className="text-xs text-muted-foreground">Couverts présents en même temps</p>
+                    </>
+                  ) : (
+                    <>
+                      <Input type="number" value={tableSeats} readOnly disabled aria-readonly="true" />
+                      <p className="text-xs text-muted-foreground">
+                        Calculé à partir de vos tables ouvertes à la réservation
+                      </p>
+                    </>
+                  )}
                 </div>
               </div>
             ) : (

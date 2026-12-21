@@ -51,7 +51,6 @@ const generalSchema = z.object({
   max_booking_horizon_days: z.number().min(1),
   reserve_minimum_party_size: z.number().min(1),
   reserve_maximum_party_size: z.number().min(1),
-  overbooking_percent: z.number().min(0).max(100),
   auto_accept_reserve_bookings: z.boolean(),
   cancelable_by_customer: z.boolean(),
 });
@@ -109,7 +108,6 @@ const ReservationsSettingsPageContent = () => {
       max_booking_horizon_days: 30,
       reserve_minimum_party_size: 1,
       reserve_maximum_party_size: 10,
-      overbooking_percent: 0,
       auto_accept_reserve_bookings: false,
       cancelable_by_customer: true,
     },
@@ -126,7 +124,6 @@ const ReservationsSettingsPageContent = () => {
       max_booking_horizon_days: settingsQuery.data.max_booking_horizon_days,
       reserve_minimum_party_size: settingsQuery.data.reserve_minimum_party_size,
       reserve_maximum_party_size: settingsQuery.data.reserve_maximum_party_size,
-      overbooking_percent: settingsQuery.data.overbooking_percent,
       auto_accept_reserve_bookings: settingsQuery.data.auto_accept_reserve_bookings,
       cancelable_by_customer: settingsQuery.data.cancelable_by_customer,
     });
@@ -201,7 +198,7 @@ const ReservationsSettingsPageContent = () => {
       max_booking_horizon_days: values.max_booking_horizon_days,
       reserve_minimum_party_size: values.reserve_minimum_party_size,
       reserve_maximum_party_size: values.reserve_maximum_party_size,
-      overbooking_percent: values.overbooking_percent,
+      overbooking_percent: 0,
       auto_accept_reserve_bookings: values.auto_accept_reserve_bookings,
       cancelable_by_customer: values.cancelable_by_customer,
     };
@@ -526,26 +523,6 @@ const ReservationsSettingsPageContent = () => {
                         </FormItem>
                       )}
                     />
-
-                    <FormField
-                      control={form.control}
-                      name="overbooking_percent"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Overbooking (%)</FormLabel>
-                          <FormControl>
-                            <Input
-                              type="number"
-                              min={0}
-                              max={100}
-                              value={field.value}
-                              onChange={(event) => field.onChange(Number(event.target.value || 0))}
-                            />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
                   </div>
 
                   <div className="grid gap-4 md:grid-cols-2">
@@ -691,7 +668,9 @@ const ReservationsSettingsPageContent = () => {
             </CardContent>
           </Card>
 
-          <BookingWindowsCard />
+          <BookingWindowsCard
+            tableSeats={settingsQuery.data?.table_mode === "tables" ? (settingsQuery.data.table_seats ?? 0) : null}
+          />
 
           <TableModeSettingsCard />
 

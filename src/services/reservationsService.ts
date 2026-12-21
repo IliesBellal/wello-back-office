@@ -137,6 +137,7 @@ export interface BookingSettings {
   last_booking_offset_minutes: number;
   min_booking_notice_minutes: number;
   max_booking_horizon_days: number;
+  /** Plus de surréservation : toujours 0 (l'API ignore la valeur envoyée). */
   overbooking_percent: number;
   cancelable_by_customer: boolean;
   cancel_booking_limit_offset_hours: number;
@@ -152,6 +153,10 @@ export interface BookingSettings {
   /** "covers" (par défaut) : capacité en couverts ; "tables" : placement automatique par table. */
   table_mode?: TableMode;
   table_mode_readiness?: TableModeReadiness;
+  /** Mode « tables » : places des tables, qui remplacent la capacité par plage. */
+  table_seats?: number;
+  /** best_fit (défaut) | avoid_joining | priority */
+  table_fill_mode?: string;
   /** Seulement en réponse à l'activation : réservations à venir marquées « à placer ». */
   table_mode_activation?: { needs_placement: number };
 }
