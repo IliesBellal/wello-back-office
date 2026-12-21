@@ -212,6 +212,8 @@ export const qk = {
     deletionReasons: ["reservations", "deletion-reasons"] as const,
     availability: (date: string) => ["reservations", "availability", date] as const,
     widget: ["reservations", "widget"] as const,
+    tablePriority: ["reservations", "table-priority"] as const,
+    closures: ["reservations", "closures"] as const,
   },
 
   // ─── Customers ──────────────────────────────────────────

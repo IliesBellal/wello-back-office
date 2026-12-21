@@ -15,11 +15,20 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { qk } from "@/lib/queryKeys";
 import { isApiHttpError } from "@/services/apiClient";
-import { getBookingSettings, putTableMode, type BookingSettings, type TableMode } from "@/services/reservationsService";
+import {
+  getBookingSettings,
+  putTableFillMode,
+  putTableMode,
+  type BookingSettings,
+  type TableFillMode,
+  type TableMode,
+} from "@/services/reservationsService";
+import { FILL_MODES, fillModeOf } from "./placementTexts";
 import { readinessMessage, tableModeActivationMessage } from "./tableModeTexts";
 
 // Placement automatique par table (API : ib-welloresto-api docs/reservation-tables.md §8).
@@ -60,6 +69,18 @@ export function TableModeSettingsCard() {
     },
   });
 
+  const fillMutation = useMutation({
+    mutationFn: ({ current, fill }: { current: BookingSettings; fill: TableFillMode }) => putTableFillMode(current, fill),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(qk.reservations.settings, updated);
+      void queryClient.invalidateQueries({ queryKey: qk.reservations.tablePriority });
+      toast({ title: "Type de remplissage enregistré", description: "Il s'applique aux prochaines réservations placées." });
+    },
+    onError: (error) => {
+      toast({ title: "Erreur", description: errorMessage(error), variant: "destructive" });
+    },
+  });
+
   // Ancienne API (sans le mode) : rien à afficher.
   if (!settings || settings.table_mode === undefined) return null;
 
@@ -78,8 +99,10 @@ export function TableModeSettingsCard() {
           Placement automatique par table
         </CardTitle>
         <CardDescription>
-          Chaque réservation confirmée est placée sur la plus petite table libre qui convient, ou sur des tables
-          combinées pour un grand groupe. En ligne, seuls les créneaux où une table est libre sont proposés.
+          Chaque réservation confirmée est placée sur une table libre, ou sur des tables rapprochées pour un grand
+          groupe, selon le type de remplissage. En ligne, seuls les créneaux où une table est libre sont proposés ;
+          si besoin, des réservations des jours suivants sont déplacées pour faire de la place (jamais le jour même,
+          jamais une table choisie par l'équipe).
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -121,6 +144,35 @@ export function TableModeSettingsCard() {
               Modifier le plan de salle
             </Link>
           </p>
+        )}
+
+        {enabled && (
+          <div className="space-y-2">
+            <Label className="font-medium">Type de remplissage</Label>
+            <RadioGroup
+              value={fillModeOf(settings.table_fill_mode)}
+              onValueChange={(value) => fillMutation.mutate({ current: settings, fill: value as TableFillMode })}
+              disabled={fillMutation.isPending}
+              className="gap-2"
+            >
+              {FILL_MODES.map((mode) => (
+                <label
+                  key={mode.value}
+                  htmlFor={`fill-${mode.value}`}
+                  className="flex cursor-pointer items-start gap-3 rounded-md border px-4 py-3"
+                >
+                  <RadioGroupItem id={`fill-${mode.value}`} value={mode.value} className="mt-1" />
+                  <span className="space-y-1">
+                    <span className="block text-sm font-medium">{mode.label}</span>
+                    <span className="block text-sm text-muted-foreground">{mode.description}</span>
+                  </span>
+                </label>
+              ))}
+            </RadioGroup>
+            <p className="text-xs text-muted-foreground">
+              Un changement vaut pour les prochaines réservations placées ; rien n'est déplacé.
+            </p>
+          </div>
         )}
 
         {enabled && activationSummary && (

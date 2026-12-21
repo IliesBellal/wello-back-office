@@ -24,12 +24,15 @@ import { useToast } from "@/hooks/use-toast";
 import { qk } from "@/lib/queryKeys";
 import { BookingGuaranteePanel } from "@/components/reservations/BookingGuaranteePanel";
 import { BookingHistoryPanel } from "@/components/reservations/BookingHistoryPanel";
+import { autoPlaceText } from "@/components/reservations/placementTexts";
+import { isApiHttpError } from "@/services/apiClient";
 import { GuaranteesToProcessCard } from "@/components/reservations/GuaranteesToProcessCard";
 import { GuaranteeListBadge } from "@/components/reservations/GuaranteeListBadge";
 import { bookingSourceClassName, bookingSourceLabel } from "@/components/reservations/bookingSourceLabels";
 import {
   acceptBooking,
   assignBookingLocations,
+  autoPlaceBooking,
   denyBooking,
   getBookingAvailability,
   getBookingById,
@@ -251,6 +254,24 @@ function BookingDetailsSheet({ bookingId, open, onOpenChange }: BookingDetailsSh
     },
   });
 
+  // Bouton « Placement automatique » (API §4.4) : réorganisation comprise,
+  // jamais le jour même ; refusé sur des tables choisies par l'équipe.
+  const autoPlaceMutation = useMutation({
+    mutationFn: (bookingId: string) => autoPlaceBooking(bookingId),
+    onSuccess: async (result) => {
+      toast({ title: "Placement automatique", description: autoPlaceText(result.placed, result.moved) });
+      await queryClient.invalidateQueries({ queryKey: qk.reservations.all });
+    },
+    onError: (error) => {
+      const body = isApiHttpError(error) ? (error.responseBody as { message?: unknown } | undefined) : undefined;
+      toast({
+        title: "Erreur",
+        description: typeof body?.message === "string" && body.message ? body.message : "Impossible de placer la réservation.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const detail = detailQuery.data;
   const canAccept = detail?.status === "pending";
   const canDeny = detail?.status === "pending" || detail?.status === "confirmed";
@@ -285,6 +306,12 @@ function BookingDetailsSheet({ bookingId, open, onOpenChange }: BookingDetailsSh
     suggestedIds.length === selectedLocationIds.length &&
     suggestedIds.every((id) => selectedLocationIds.includes(id));
   const autoPlaced = (detail?.locations ?? []).some((location) => location.assigned_by === "auto");
+  const staffTables = (detail?.locations ?? []).some((location) => location.assigned_by !== "auto");
+  const closedNames = (detail?.closed_location_ids ?? [])
+    .map((id) => locationOptions.find((location) => location.location_id === id)?.location_name ?? id)
+    .join(", ");
+  const canAutoPlace =
+    detail?.status === "confirmed" && !staffTables && (detail.needs_placement === true || suggestedIds.length > 0);
 
   const toggleLocation = (locationId: string, checked: boolean) => {
     if (checked) {
@@ -347,6 +374,27 @@ function BookingDetailsSheet({ bookingId, open, onOpenChange }: BookingDetailsSh
                 <p className="rounded-md bg-orange-50 px-3 py-2 text-sm text-orange-800">
                   À placer : aucune table libre ne convenait. Attribuez-lui une table.
                 </p>
+              )}
+              {closedNames && (
+                <p className="rounded-md bg-orange-50 px-3 py-2 text-sm text-orange-800">
+                  Table fermée : {closedNames} {(detail.closed_location_ids?.length ?? 0) > 1 ? "sont fermées" : "est fermée"} à la
+                  réservation ce jour-là. La réservation y reste, car l'équipe l'y a placée ; changez-la de table si besoin.
+                </p>
+              )}
+              {canAutoPlace && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
+                  <span className="text-muted-foreground">
+                    Le placement automatique peut déplacer des réservations des jours suivants pour faire de la place.
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={autoPlaceMutation.isPending}
+                    onClick={() => autoPlaceMutation.mutate(detail.booking_id)}
+                  >
+                    Placement automatique
+                  </Button>
+                </div>
               )}
               {suggestedIds.length > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed px-3 py-2 text-sm">

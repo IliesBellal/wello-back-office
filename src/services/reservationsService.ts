@@ -113,6 +113,8 @@ export interface BookingDetail {
   needs_placement?: boolean;
   /** Tables que proposerait le placement automatique (réservation sans table ou à placer). */
   suggested_location_ids?: string[];
+  /** Tables de la réservation fermées à la réservation ce jour-là (placement de l'équipe gardé). */
+  closed_location_ids?: string[];
 }
 
 export type TableMode = "covers" | "tables";
@@ -480,6 +482,146 @@ export const putTableMode = async (current: BookingSettings, mode: TableMode): P
   });
   const data = unwrapBookingsData<Record<string, unknown>>(response);
   return ((data.settings as BookingSettings | undefined) ?? (data as unknown as BookingSettings));
+};
+
+// ─── Placement par table : remplissage, priorité, fermetures (API §3 et §4) ───
+
+export type TableFillMode = "best_fit" | "avoid_joining" | "priority";
+
+export const putTableFillMode = async (current: BookingSettings, fill: TableFillMode): Promise<BookingSettings> => {
+  const payload = {
+    enabled: current.enabled,
+    code: current.code,
+    auto_accept_reserve_bookings: current.auto_accept_reserve_bookings,
+    slot_interval_minutes: current.slot_interval_minutes,
+    default_booking_duration: current.default_booking_duration,
+    reserve_maximum_party_size: current.reserve_maximum_party_size,
+    reserve_minimum_party_size: current.reserve_minimum_party_size,
+    last_booking_offset_minutes: current.last_booking_offset_minutes,
+    min_booking_notice_minutes: current.min_booking_notice_minutes,
+    max_booking_horizon_days: current.max_booking_horizon_days,
+    overbooking_percent: 0,
+    cancelable_by_customer: current.cancelable_by_customer,
+    cancel_booking_limit_offset_hours: current.cancel_booking_limit_offset_hours,
+    pending_expiration_hours: current.pending_expiration_hours,
+    sms_enabled: current.sms_enabled,
+    email_enabled: current.email_enabled,
+    waitlist_enabled: current.waitlist_enabled,
+    waitlist_max_size: current.waitlist_max_size,
+    waitlist_slot_expiry_minutes: current.waitlist_slot_expiry_minutes,
+    table_fill_mode: fill,
+  };
+  const response = await apiClient.put<WelloApiResponse<Record<string, unknown>>>(`${BOOKINGS_BASE}/settings`, payload, {
+    suppressErrorToast: true,
+  });
+  const data = unwrapBookingsData<Record<string, unknown>>(response);
+  return ((data.settings as BookingSettings | undefined) ?? (data as unknown as BookingSettings));
+};
+
+export interface PriorityTable {
+  location_id: string;
+  location_name: string;
+  seats: number;
+  walk_in_only: boolean;
+  /** 0 = aucun minimum. */
+  booking_min_covers: number;
+}
+
+export interface PriorityFloor {
+  floor_id: string;
+  name: string;
+  tables: PriorityTable[];
+}
+
+export interface TablePriority {
+  table_fill_mode?: TableFillMode;
+  floors: PriorityFloor[];
+}
+
+export const getTablePriority = async (): Promise<TablePriority> => {
+  const response = await apiClient.get<WelloApiResponse<Record<string, unknown>>>(`${BOOKINGS_BASE}/settings/table-priority`);
+  const data = unwrapBookingsData<Record<string, unknown>>(response) as unknown as TablePriority;
+  return { ...data, floors: Array.isArray(data.floors) ? data.floors : [] };
+};
+
+export const putTablePriority = async (floors: PriorityFloor[]): Promise<TablePriority> => {
+  const response = await apiClient.put<WelloApiResponse<Record<string, unknown>>>(
+    `${BOOKINGS_BASE}/settings/table-priority`,
+    { floors },
+    { suppressErrorToast: true },
+  );
+  const data = unwrapBookingsData<Record<string, unknown>>(response) as unknown as TablePriority;
+  return { ...data, floors: Array.isArray(data.floors) ? data.floors : [] };
+};
+
+export interface BookingClosure {
+  id: string;
+  floor_id?: string;
+  location_id?: string;
+  /** Nom de la salle ou de la table. */
+  name: string;
+  /** AAAA-MM-JJ, date locale, comprise. */
+  starts_on: string;
+  /** Absente : sans limite. */
+  ends_on?: string;
+  yearly: boolean;
+  label?: string;
+  source: string;
+  created_by_name?: string;
+  created_at: string;
+}
+
+export interface CreateBookingClosureRequest {
+  floor_id?: string;
+  location_id?: string;
+  scope?: "today" | "open_ended";
+  starts_on?: string;
+  ends_on?: string | null;
+  yearly?: boolean;
+  label?: string;
+}
+
+export interface BookingClosureResult {
+  closure: BookingClosure;
+  effects: { replaced: string[]; needs_placement: string[]; staff_kept: string[] };
+}
+
+export const listBookingClosures = async (): Promise<BookingClosure[]> => {
+  const response = await apiClient.get<WelloApiResponse<Record<string, unknown>>>(`${BOOKINGS_BASE}/closures`);
+  const data = unwrapBookingsData<{ closures?: BookingClosure[] }>(response);
+  return Array.isArray(data.closures) ? data.closures : [];
+};
+
+export const createBookingClosure = async (req: CreateBookingClosureRequest): Promise<BookingClosureResult> => {
+  const response = await apiClient.post<WelloApiResponse<Record<string, unknown>>>(`${BOOKINGS_BASE}/closures`, req, {
+    suppressErrorToast: true,
+  });
+  return unwrapBookingsData<Record<string, unknown>>(response) as unknown as BookingClosureResult;
+};
+
+export const deleteBookingClosure = async (id: string): Promise<BookingClosureResult> => {
+  const response = await apiClient.delete<WelloApiResponse<Record<string, unknown>>>(
+    `${BOOKINGS_BASE}/closures/${encodeURIComponent(id)}`,
+    { suppressErrorToast: true },
+  );
+  return unwrapBookingsData<Record<string, unknown>>(response) as unknown as BookingClosureResult;
+};
+
+export interface AutoPlaceResult {
+  booking: BookingDetail;
+  placed: boolean;
+  needs_placement: boolean;
+  /** Réservations déplacées pour faire de la place. */
+  moved: number;
+}
+
+export const autoPlaceBooking = async (bookingId: string): Promise<AutoPlaceResult> => {
+  const response = await apiClient.post<WelloApiResponse<Record<string, unknown>>>(
+    `${BOOKINGS_BASE}/${encodeURIComponent(bookingId)}/auto-place`,
+    {},
+    { suppressErrorToast: true },
+  );
+  return unwrapBookingsData<Record<string, unknown>>(response) as unknown as AutoPlaceResult;
 };
 
 export const listBookingDurationRules = async (): Promise<BookingDurationRule[]> => {

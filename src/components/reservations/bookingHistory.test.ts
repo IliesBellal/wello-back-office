@@ -67,6 +67,20 @@ describe('bookingHistoryLine', () => {
   });
 });
 
+describe('placement et réorganisation', () => {
+  it('déplacement pour faire de la place, et son origine', () => {
+    expect(
+      bookingHistoryLine(ev('booking_moved', { source: 'system', metadata: { from_location_ids: ['3'], to_location_ids: ['12'], for_booking_id: '9' } }), names),
+    ).toContain('Déplacée de T3 vers T12 pour faire de la place à une autre réservation');
+    expect(
+      bookingHistoryLine(ev('booking_auto_placed', { source: 'system', metadata: { location_ids: ['12'], moved_booking_ids: ['4', '5'], trigger: 'manual' } }), names),
+    ).toContain('Placée automatiquement : T12 en déplaçant 2 autres réservations (bouton « Placement automatique »)');
+    expect(bookingHistoryLine(ev('booking_needs_placement', { metadata: { trigger: 'closure:7' } }), names)).toBe(
+      'À placer : aucune table libre ne convenait (table fermée à la réservation)',
+    );
+  });
+});
+
 describe('visibleHistory', () => {
   it('du plus récent au plus ancien, sans le doublon de rappel', () => {
     const list = visibleHistory([

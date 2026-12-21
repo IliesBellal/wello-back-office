@@ -10,6 +10,8 @@ import { PageContainer } from "@/components/shared";
 import { GoogleReviewRequestSettings } from "@/components/reviews/GoogleReviewRequestSettings";
 import { GuaranteeSettingsCard } from "@/components/reservations/GuaranteeSettingsCard";
 import { BookingWindowsCard } from "@/components/reservations/BookingWindowsCard";
+import { BookingClosuresCard } from "@/components/reservations/BookingClosuresCard";
+import { TablePriorityCard } from "@/components/reservations/TablePriorityCard";
 import { TableModeSettingsCard } from "@/components/reservations/TableModeSettingsCard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -673,6 +675,13 @@ const ReservationsSettingsPageContent = () => {
           />
 
           <TableModeSettingsCard />
+
+          {settingsQuery.data?.table_mode === "tables" && (
+            <>
+              <TablePriorityCard fillMode={settingsQuery.data.table_fill_mode} />
+              <BookingClosuresCard />
+            </>
+          )}
 
           <GuaranteeSettingsCard />
 

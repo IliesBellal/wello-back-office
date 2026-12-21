@@ -70,6 +70,15 @@ function modificationDetails(md: Record<string, unknown>, names: TableNames): st
   return parts.join(" ; ");
 }
 
+// Origine d'un placement (API : trigger).
+function triggerText(trigger: unknown): string {
+  const t = str(trigger) ?? "";
+  if (t === "manual") return " (bouton « Placement automatique »)";
+  if (t.startsWith("closure:")) return " (table fermée à la réservation)";
+  if (t.startsWith("reopen:")) return " (table rouverte à la réservation)";
+  return "";
+}
+
 function label(item: BookingHistoryEvent, names: TableNames): string {
   const md = item.metadata ?? {};
   switch (item.event_type) {
@@ -97,10 +106,17 @@ function label(item: BookingHistoryEvent, names: TableNames): string {
     }
     case "booking_tables_changed":
       return `Tables : ${tableList(ids(md.to_location_ids), names)}`;
-    case "booking_auto_placed":
-      return `Placée automatiquement : ${tableList(ids(md.location_ids), names)}`;
+    case "booking_auto_placed": {
+      const moved = ids(md.moved_booking_ids).length;
+      const how = moved
+        ? ` en déplaçant ${moved} autre${moved > 1 ? "s" : ""} réservation${moved > 1 ? "s" : ""}`
+        : "";
+      return `Placée automatiquement : ${tableList(ids(md.location_ids), names)}${how}${triggerText(md.trigger)}`;
+    }
     case "booking_needs_placement":
-      return "À placer : aucune table libre ne convenait";
+      return `À placer : aucune table libre ne convenait${triggerText(md.trigger)}`;
+    case "booking_moved":
+      return `Déplacée de ${tableList(ids(md.from_location_ids), names)} vers ${tableList(ids(md.to_location_ids), names)} pour faire de la place à une autre réservation${triggerText(md.trigger)}`;
     case "booking_seated":
       return "Client installé";
     case "booking_completed":
