@@ -690,10 +690,10 @@ export const menuService = {
   },
 
   async updateCategoryAvailability(categoryId: string, status: boolean): Promise<void> {
-    logAPI('PATCH', `/menu/products/category/${categoryId}/availability`, { status: status.toString() });
+    logAPI('PATCH', `/menu/products/categories/${categoryId}/availability`, { status: status.toString() });
     return withMock(
       () => undefined,
-      () => apiClient.patch<void>(`/menu/products/category/${categoryId}/availability`, { status: status.toString() })
+      () => apiClient.patch<void>(`/menu/products/categories/${categoryId}/availability`, { status: status.toString() })
     );
   },
 

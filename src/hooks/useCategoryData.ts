@@ -129,6 +129,22 @@ export const useCategoryData = () => {
     }
   };
 
+  /** Met la catégorie au menu ou l'en retire, sans toucher au statut de ses produits. */
+  const updateCategoryAvailability = async (categoryId: string, available: boolean) => {
+    try {
+      await menuService.updateCategoryAvailability(categoryId, available);
+      setMenuData(prev => ({
+        ...prev,
+        products_types: prev.products_types.map(c =>
+          c.category_id === categoryId ? { ...c, available } : c
+        )
+      }));
+    } catch (error) {
+      console.error('Error updating category availability:', error);
+      throw error;
+    }
+  };
+
   /**
    * Règle l'étape de plusieurs catégories d'un coup (fenêtre « Gérer les
    * suites »). Les changements partent en parallèle ; ceux qui réussissent
@@ -229,6 +245,7 @@ export const useCategoryData = () => {
     createProductCategory,
     updateCategory,
     updateCategoryColor,
+    updateCategoryAvailability,
     updateCategoryCourseSteps,
     createProductCategories,
     deleteCategory,
