@@ -22,6 +22,7 @@ import { useToast } from '@/hooks/use-toast';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { BulkAssignProductsDialog } from '@/components/shared/BulkAssignProductsDialog';
 import { menuService } from '@/services/menuService';
+import { CategoryStatusPill } from '@/components/menu/CategoryStatusPill';
 import { CategoryColorPicker } from '@/components/menu/CategoryColorPicker';
 import {
   DndContext,
@@ -54,6 +55,8 @@ interface SortableCategoryRowProps {
   onImagePick: (categoryId: string, picked: PickedImageUrl) => void;
   onImageDelete: (categoryId: string) => void;
   onColorChange: (categoryId: string, hex: string) => Promise<void>;
+  onAvailabilityChange: (category: Category, available: boolean) => void;
+  isUpdatingAvailability: boolean;
   isImageUploading: boolean;
   canDeleteImage: boolean;
 }
@@ -68,6 +71,8 @@ const SortableCategoryRow = ({
   onImagePick,
   onImageDelete,
   onColorChange,
+  onAvailabilityChange,
+  isUpdatingAvailability,
   isImageUploading,
   canDeleteImage,
 }: SortableCategoryRowProps) => {
@@ -147,6 +152,14 @@ const SortableCategoryRow = ({
       <TableCell className="text-center text-sm text-muted-foreground">
         {productCount}
       </TableCell>
+      <TableCell>
+        <CategoryStatusPill
+          categoryName={category.category_name || category.category}
+          available={category.available !== false}
+          isUpdating={isUpdatingAvailability}
+          onChange={(available) => onAvailabilityChange(category, available)}
+        />
+      </TableCell>
       <TableCell className="text-right">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -188,6 +201,7 @@ export default function CategoriesTable() {
     createProductCategory,
     updateCategory,
     updateCategoryColor,
+    updateCategoryAvailability,
     updateCategoryCourseSteps,
     createProductCategories,
     deleteCategory,
@@ -210,6 +224,7 @@ export default function CategoriesTable() {
   const [bulkCreateOpen, setBulkCreateOpen] = useState(false);
   const [courseStepsOpen, setCourseStepsOpen] = useState(false);
   const [imageUploadingCategoryId, setImageUploadingCategoryId] = useState<string | null>(null);
+  const [updatingAvailabilityIds, setUpdatingAvailabilityIds] = useState<string[]>([]);
   const saveOrderTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const fileInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
   const { toast } = useToast();
@@ -404,6 +419,28 @@ export default function CategoriesTable() {
     }
   };
 
+  const handleAvailabilityChange = async (category: Category, available: boolean) => {
+    const name = category.category_name || category.category;
+    setUpdatingAvailabilityIds((ids) => [...ids, category.category_id]);
+    try {
+      await updateCategoryAvailability(category.category_id, available);
+      toast({
+        title: 'Succès',
+        description: available
+          ? `« ${name} » est de nouveau au menu.`
+          : `« ${name} » et ses produits sont retirés du menu.`,
+      });
+    } catch (error) {
+      toast({
+        title: 'Erreur',
+        description: 'Impossible de modifier le statut de la catégorie',
+        variant: 'destructive',
+      });
+    } finally {
+      setUpdatingAvailabilityIds((ids) => ids.filter((id) => id !== category.category_id));
+    }
+  };
+
   const handleImageUploadClick = (categoryId: string) => {
     fileInputRefs.current[categoryId]?.click();
   };
@@ -588,6 +625,7 @@ export default function CategoriesTable() {
                   <TableHead className="w-64">Image</TableHead>
                   <TableHead className="w-20">Ordre</TableHead>
                   <TableHead className="w-32 text-center">Produits</TableHead>
+                  <TableHead className="w-40">Statut</TableHead>
                   <TableHead className="w-16">
                     <span className="sr-only">Actions</span>
                   </TableHead>
@@ -596,7 +634,7 @@ export default function CategoriesTable() {
               <TableBody>
                 {categories.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                       Aucune catégorie. Créez-en une pour commencer.
                     </TableCell>
                   </TableRow>
@@ -643,6 +681,7 @@ export default function CategoriesTable() {
                               />
                             </TableCell>
                             <TableCell></TableCell>
+                            <TableCell></TableCell>
                             <TableCell className="text-right">
                               <div className="flex items-center justify-end gap-1">
                                 <Button
@@ -670,6 +709,8 @@ export default function CategoriesTable() {
                             onImagePick={handleImageFileChange}
                             onImageDelete={handleImageDelete}
                             onColorChange={handleColorChange}
+                            onAvailabilityChange={handleAvailabilityChange}
+                            isUpdatingAvailability={updatingAvailabilityIds.includes(category.category_id)}
                             isImageUploading={imageUploadingCategoryId === category.category_id}
                             canDeleteImage={Boolean(category.image_url)}
                           />
