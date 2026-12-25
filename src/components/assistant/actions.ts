@@ -620,9 +620,11 @@ export const ACTIONS: Record<string, ActionHandler> = {
   async 'info.bookings'(_intent, slots) {
     const period = periodOf(slots)!;
     const { data } = await listBookings({ dateFrom: period.from, dateTo: period.to, pageSize: 100, sortBy: 'booking_date_from', sortDir: 'asc' });
+    // Dates de l'API en secondes Unix.
+    const startOf = (r: { booking_date_from: number }) => new Date(r.booking_date_from * 1000);
     const active = data
       .filter((r) => !['cancelled', 'denied', 'refused', 'no_show'].includes(String(r.status).toLowerCase()))
-      .filter((r) => !period.daypart || inDaypart(hhmm(r.booking_date_from), period.daypart));
+      .filter((r) => !period.daypart || inDaypart(hhmm(startOf(r).toISOString()), period.daypart));
     const covers = active.reduce((sum, r) => sum + (r.party_size || 0), 0);
     return {
       outcome: 'info',
@@ -644,7 +646,7 @@ export const ACTIONS: Record<string, ActionHandler> = {
             id: r.booking_id,
             primary: r.customer_name || 'Client',
             secondary: r.assigned_tables?.length ? `Table ${r.assigned_tables.join(', ')}` : undefined,
-            trailing: `${period.grain === 'day' ? '' : `${new Date(r.booking_date_from).toLocaleDateString('fr-FR', { weekday: 'short' })} `}${hhmm(r.booking_date_from)} · ${r.party_size} pers.`,
+            trailing: `${period.grain === 'day' ? '' : `${startOf(r).toLocaleDateString('fr-FR', { weekday: 'short' })} `}${hhmm(startOf(r).toISOString())} · ${r.party_size} pers.`,
           })),
           link: { label: 'Toutes les réservations', path: withFilters('/reservations/list', { from: period.from, to: period.to }) },
         }),

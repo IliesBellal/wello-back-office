@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { initialUrlDateRange, toIsoDay, useUrlDateRange } from "@/lib/pageFilters";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { format, parseISO } from "date-fns";
+import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { ExpandableDataTable, PageContainer, type ColumnConfig } from "@/components/shared";
@@ -98,22 +98,9 @@ const statusClassName = (status: ReservationStatus): string => {
 const sourceLabel = bookingSourceLabel;
 const sourceClassName = bookingSourceClassName;
 
-// La liste (GET /bookings/) renvoie la date en secondes Unix ; le détail
-// (start_date / end_date) renvoie une chaîne ISO. Les deux sont acceptés.
-const formatReservationDate = (value: string | number | null | undefined): string => {
-  let parsed: Date;
-  if (typeof value === "number") {
-    parsed = new Date(value * 1000);
-  } else if (typeof value === "string" && value !== "") {
-    parsed = /^\d+$/.test(value) ? new Date(Number(value) * 1000) : parseISO(value);
-  } else {
-    return "-";
-  }
-  if (Number.isNaN(parsed.getTime())) {
-    return "-";
-  }
-  return format(parsed, "dd MMM yyyy - HH:mm", { locale: fr });
-};
+// Dates de l'API : secondes Unix, dans la liste comme dans la fiche (0 = absente).
+const formatReservationDate = (seconds: number | null | undefined): string =>
+  seconds ? format(new Date(seconds * 1000), "dd MMM yyyy - HH:mm", { locale: fr }) : "-";
 
 const getVisiblePages = (current: number, total: number): number[] => {
   const pages = new Set<number>([1, total, current, current - 1, current + 1]);
@@ -145,12 +132,9 @@ function BookingDetailsSheet({ bookingId, open, onOpenChange }: BookingDetailsSh
   });
 
   const availabilityDate = useMemo(() => {
-    const raw = detailQuery.data?.start_date;
-    if (!raw) return null;
-    const parsed = parseISO(raw);
-    if (Number.isNaN(parsed.getTime())) return null;
-    return format(parsed, "yyyy-MM-dd");
-  }, [detailQuery.data?.start_date]);
+    const seconds = detailQuery.data?.booking_date_from;
+    return seconds ? format(new Date(seconds * 1000), "yyyy-MM-dd") : null;
+  }, [detailQuery.data?.booking_date_from]);
 
   const availabilityQuery = useQuery({
     queryKey: availabilityDate ? qk.reservations.availability(availabilityDate) : ["reservations", "availability", "none"],
@@ -274,7 +258,9 @@ function BookingDetailsSheet({ bookingId, open, onOpenChange }: BookingDetailsSh
 
   const detail = detailQuery.data;
   const canAccept = detail?.status === "pending";
-  const canDeny = detail?.status === "pending" || detail?.status === "confirmed";
+  // Une demande se refuse ; une réservation confirmée s'annule (l'API refuse
+  // « confirmée → refusée »).
+  const canDeny = detail?.status === "pending";
 
   const locationOptions = useMemo(() => {
     const fromAvailability = (availabilityQuery.data?.locations ?? []).map((location) => {
@@ -358,11 +344,11 @@ function BookingDetailsSheet({ bookingId, open, onOpenChange }: BookingDetailsSh
               </div>
               <div className="rounded-md border p-3">
                 <p className="text-xs uppercase text-muted-foreground">Début</p>
-                <p className="text-sm font-medium">{formatReservationDate(detail.start_date)}</p>
+                <p className="text-sm font-medium">{formatReservationDate(detail.booking_date_from)}</p>
               </div>
               <div className="rounded-md border p-3">
                 <p className="text-xs uppercase text-muted-foreground">Fin</p>
-                <p className="text-sm font-medium">{formatReservationDate(detail.end_date)}</p>
+                <p className="text-sm font-medium">{formatReservationDate(detail.booking_date_to)}</p>
               </div>
             </div>
 
@@ -565,7 +551,7 @@ const ReservationsListPage = () => {
       key: "booking_date_from",
       label: "Date / heure",
       sortable: true,
-      render: (value: string | number) => formatReservationDate(value),
+      render: (value: number) => formatReservationDate(value),
       width: "w-[200px]",
     },
     {

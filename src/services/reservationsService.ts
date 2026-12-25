@@ -99,14 +99,13 @@ export interface BookingDetail {
   booking_number: string;
   status: string;
   sequence_number?: number;
-  booking_date_from?: number;
-  booking_date_to?: number;
+  /** Secondes Unix (UTC) ; 0 = pas de fin enregistrée. */
+  booking_date_from: number;
+  booking_date_to: number;
   party_size: number;
   creation_date?: number;
   created_by?: string;
   comment?: string | null;
-  start_date: string;
-  end_date: string;
   locations: BookingLocation[];
   customer: BookingCustomer;
   /** Placement automatique par table : aucune table libre n'a pu être attribuée. */
@@ -326,11 +325,15 @@ const toQuery = (filters: ReservationListFilters = {}): string => {
   return query ? `?${query}` : "";
 };
 
+// Les routes /bookings répondent « 1 » ou « ok » selon les cas : les deux sont
+// des succès (sans quoi la fiche et son historique ne s'ouvraient jamais).
+const BOOKINGS_SUCCESS = ["1", "ok"];
+
 const unwrapBookingsData = <T extends Record<string, unknown>>(
   response: WelloApiResponse<Record<string, unknown>>,
 ): T => {
   const rawData = response.data ?? {};
-  const normalizedStatus = rawData.status === "1" ? "success" : rawData.status;
+  const normalizedStatus = BOOKINGS_SUCCESS.includes(String(rawData.status)) ? "success" : rawData.status;
 
   return unwrap<T & ApiEnvelopeData>({
     ...response,
