@@ -267,7 +267,9 @@ export function TablePlanView({ day, bookings, service, room, context, editor, o
                       ? "taken"
                       : tableIdsOf(selected).includes(tableId)
                         ? "current"
-                        : "fits"
+                        : day.closed_location_ids.includes(tableId)
+                          ? "closed"
+                          : "fits"
                     : tableFit(active, tableId, context)
                   : "fits"
               }
