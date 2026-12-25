@@ -8,7 +8,7 @@ vi.mock("@/services/apiClient", async (importOriginal) => {
   return { ...original, apiClient: api };
 });
 
-import { getBookingById, listBookings } from "../reservationsService";
+import { getBookingAvailability, getBookingById, listBookings } from "../reservationsService";
 
 beforeEach(() => Object.values(api).forEach((fn) => fn.mockReset()));
 
@@ -23,6 +23,16 @@ describe("reservationsService", () => {
     const { data, metadata } = await listBookings({});
     expect(data).toHaveLength(1);
     expect(metadata.totalItems).toBe(1);
+  });
+
+  it("lit les tables et les créneaux d'une journée", async () => {
+    api.get.mockResolvedValue({
+      id: "bookings.get_availability",
+      data: { status: "1", locations: [{ location_id: "7", location_name: "T7" }], time_ranges: [], booking_slots: [{ date_from: "2026-12-28 19:00:00" }], requested_date: "2026-12-28" },
+    });
+    const availability = await getBookingAvailability("2026-12-28");
+    expect(availability.locations).toHaveLength(1);
+    expect(availability.booking_slots).toHaveLength(1);
   });
 
   it("signale toujours un refus", async () => {

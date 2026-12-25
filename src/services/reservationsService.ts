@@ -519,8 +519,9 @@ export const putBookingHours = async (hours: BookingHourPatch[]): Promise<Bookin
 
 export const getBookingAvailability = async (date: string): Promise<BookingAvailability> => {
   const response = await apiClient.get<WelloApiResponse<Record<string, unknown>>>(`${BOOKINGS_BASE}/availability/${date}`);
-  const data = unwrapBookingsData<{ data: BookingAvailability }>(response);
-  return data.data;
+  // La réponse est l'objet lui-même (pas de « data » imbriqué) : lue de travers,
+  // la fiche ne proposait que les tables déjà attribuées.
+  return unwrapBookingsData<Record<string, unknown>>(response) as unknown as BookingAvailability;
 };
 
 export const getDeletionReasonsForBookings = async (): Promise<DeletionReason[]> => {
