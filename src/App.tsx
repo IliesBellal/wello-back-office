@@ -63,6 +63,8 @@ import SepaSetup from './pages/settings/SepaSetup';
 import SubscriptionManagement from './pages/settings/SubscriptionManagement';
 import HacCPActivity from './pages/haccp/Activity';
 import HacCPSettings from './pages/haccp/Settings';
+import ReservationsDayPage from './pages/reservations/Day';
+import ReservationsCalendarPage from './pages/reservations/Calendar';
 import ReservationsListPage from './pages/reservations/List';
 import ReservationsSettingsPage from './pages/reservations/Settings';
 import ReservationsWidgetPage from './pages/reservations/Widget';
@@ -115,6 +117,9 @@ const App = () => (
               
               {/* Location & Service */}
               <Route path="/locations" element={<ProtectedRoute accessCheck={(authData) => checkPermission(authData, 'seating_plan.manage')}><Locations /></ProtectedRoute>} />
+              <Route path="/reservations" element={<Navigate to="/reservations/day" replace />} />
+              <Route path="/reservations/day" element={<ProtectedRoute requiredModule="bookings"><ReservationsDayPage /></ProtectedRoute>} />
+              <Route path="/reservations/calendar" element={<ProtectedRoute requiredModule="bookings"><ReservationsCalendarPage /></ProtectedRoute>} />
               <Route path="/reservations/list" element={<ProtectedRoute requiredModule="bookings"><ReservationsListPage /></ProtectedRoute>} />
               <Route path="/reservations/settings" element={<ProtectedRoute requiredModule="bookings" accessCheck={(authData) => checkPermission(authData, 'bookings.manage')}><ReservationsSettingsPage /></ProtectedRoute>} />
               <Route path="/reservations/widget" element={<ProtectedRoute requiredModule="bookings" accessCheck={(authData) => checkPermission(authData, 'bookings.manage')}><ReservationsWidgetPage /></ProtectedRoute>} />

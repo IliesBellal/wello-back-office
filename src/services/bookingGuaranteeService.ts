@@ -100,6 +100,8 @@ export interface GuaranteeDetail {
   card?: string;
   booking_status: string;
   late_cancellation: boolean;
+  /** Annuler maintenant serait une annulation tardive (carte enregistrée, délai gratuit dépassé) */
+  cancel_would_be_late?: boolean;
   fee_label?: string;
   max_amount_cents: number;
   refundable_cents: number;

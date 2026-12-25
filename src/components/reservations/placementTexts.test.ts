@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoPlaceText, closureEffectsText, closurePeriodText, fillModeOf } from "./placementTexts";
+import { closureEffectsText, closurePeriodText, fillModeOf } from "./placementTexts";
 
 const effects = (replaced: number, needs: number, kept: number) => ({
   closure: { id: "1", name: "T1", starts_on: "2026-12-24", yearly: false, source: "pos", created_at: "" },
@@ -34,12 +34,6 @@ describe("textes du placement par table", () => {
       "2 réservations déplacées sur une autre table. 1 réservation à replacer : plus de table libre. 1 réservation placée par l'équipe reste sur la table fermée.",
     );
     expect(closureEffectsText(effects(1, 0, 0), true)).toBe("1 réservation à placer a retrouvé une table.");
-  });
-
-  it("résume le placement automatique", () => {
-    expect(autoPlaceText(false, 0)).toContain("reste à placer");
-    expect(autoPlaceText(true, 0)).toBe("Réservation placée.");
-    expect(autoPlaceText(true, 2)).toBe("Réservation placée ; 2 autres réservations ont été déplacées pour faire de la place.");
   });
 });
 

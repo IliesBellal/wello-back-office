@@ -234,10 +234,6 @@ export interface BookingHourPatch {
   bookings_enabled?: boolean;
 }
 
-export interface DenyBookingRequest {
-  deletion_reason_id?: string;
-}
-
 export interface DeletionReason {
   deletion_reason_id: string;
   deletion_reason_type?: string | null;
@@ -245,10 +241,6 @@ export interface DeletionReason {
   deletion_reason_desc: string;
   label: string;
   requires_comment: boolean;
-}
-
-export interface AssignBookingLocationsRequest {
-  locations: BookingLocation[];
 }
 
 export interface BookingAvailability {
@@ -414,27 +406,6 @@ export const searchReservations = async (
 
 export const getBookingById = async (bookingId: string): Promise<BookingDetail> => {
   const response = await apiClient.get<WelloApiResponse<Record<string, unknown>>>(`${BOOKINGS_BASE}/${bookingId}`);
-  const data = unwrapBookingsData<{ booking: BookingDetail }>(response);
-  return data.booking;
-};
-
-export const acceptBooking = async (bookingId: string): Promise<BookingDetail> => {
-  const response = await apiClient.patch<WelloApiResponse<Record<string, unknown>>>(`${BOOKINGS_BASE}/${bookingId}/accept`);
-  const data = unwrapBookingsData<{ booking: BookingDetail }>(response);
-  return data.booking;
-};
-
-export const denyBooking = async (bookingId: string, payload: DenyBookingRequest = {}): Promise<BookingDetail> => {
-  const response = await apiClient.patch<WelloApiResponse<Record<string, unknown>>>(`${BOOKINGS_BASE}/${bookingId}/deny`, payload);
-  const data = unwrapBookingsData<{ booking: BookingDetail }>(response);
-  return data.booking;
-};
-
-export const assignBookingLocations = async (
-  bookingId: string,
-  payload: AssignBookingLocationsRequest,
-): Promise<BookingDetail> => {
-  const response = await apiClient.patch<WelloApiResponse<Record<string, unknown>>>(`${BOOKINGS_BASE}/${bookingId}/locations`, payload);
   const data = unwrapBookingsData<{ booking: BookingDetail }>(response);
   return data.booking;
 };
@@ -608,23 +579,6 @@ export const deleteBookingClosure = async (id: string): Promise<BookingClosureRe
     { suppressErrorToast: true },
   );
   return unwrapBookingsData<Record<string, unknown>>(response) as unknown as BookingClosureResult;
-};
-
-export interface AutoPlaceResult {
-  booking: BookingDetail;
-  placed: boolean;
-  needs_placement: boolean;
-  /** Réservations déplacées pour faire de la place. */
-  moved: number;
-}
-
-export const autoPlaceBooking = async (bookingId: string): Promise<AutoPlaceResult> => {
-  const response = await apiClient.post<WelloApiResponse<Record<string, unknown>>>(
-    `${BOOKINGS_BASE}/${encodeURIComponent(bookingId)}/auto-place`,
-    {},
-    { suppressErrorToast: true },
-  );
-  return unwrapBookingsData<Record<string, unknown>>(response) as unknown as AutoPlaceResult;
 };
 
 export const listBookingDurationRules = async (): Promise<BookingDurationRule[]> => {

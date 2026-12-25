@@ -24,6 +24,11 @@ export interface ApiRequestOptions {
    * "masked, not broken" intent.
    */
   suppressErrorToast?: boolean;
+  /**
+   * Rafraîchissement automatique : ni barre de chargement, ni message d'erreur
+   * (l'écran garde les dernières données et réessaie tout seul).
+   */
+  background?: boolean;
 }
 
 export interface ApiResponse<T> {
@@ -457,12 +462,13 @@ const logApiError = (method: string, endpoint: string, error: unknown) => {
 // ============= Main API Client =============
 async function request<T>(endpoint: string, options: ApiRequestOptions = {}): Promise<T> {
 
-  const { method = "GET", body, headers = {}, skipAuth = false, suppressErrorToast = false } = options;
+  const { method = "GET", body, headers = {}, skipAuth = false, background = false } = options;
+  const suppressErrorToast = background || options.suppressErrorToast === true;
   const url = `${API_BASE_URL}${endpoint}`;
 
   const logContext = startRequestLog(method, endpoint, url, body);
 
-  incrementLoading();
+  if (!background) incrementLoading();
 
   try {
     const authToken = getAuthToken();
@@ -504,7 +510,7 @@ async function request<T>(endpoint: string, options: ApiRequestOptions = {}): Pr
           // Wait for MFA completion
           await mfaHandler(typeof mfaBody.recipient === 'string' ? mfaBody.recipient : undefined);
           // Retry the original request
-          decrementLoading(); // Decrease before retry
+          if (!background) decrementLoading(); // Decrease before retry
           return await request<T>(endpoint, options);
         } catch (mfaError) {
           // MFA cancelled or failed
@@ -534,14 +540,14 @@ async function request<T>(endpoint: string, options: ApiRequestOptions = {}): Pr
   } catch (error) {
     if (error instanceof TypeError && error.message === "Failed to fetch") {
       endRequestLogWithError(logContext, "Network Error: Failed to fetch");
-      handleNetworkError();
+      if (!background) handleNetworkError();
     } else if (!isApiHttpError(error) && !(error instanceof Error && error.message.startsWith("HTTP error"))) {
       endRequestLogWithError(logContext, error);
     }
     logApiError(method, endpoint, error);
     throw error;
   } finally {
-    decrementLoading();
+    if (!background) decrementLoading();
   }
 }
 

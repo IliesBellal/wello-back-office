@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { initialUrlDateRange, toIsoDay, useUrlDateRange } from "@/lib/pageFilters";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
@@ -18,31 +18,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useToast } from "@/hooks/use-toast";
 import { qk } from "@/lib/queryKeys";
-import { BookingGuaranteePanel } from "@/components/reservations/BookingGuaranteePanel";
-import { BookingHistoryPanel } from "@/components/reservations/BookingHistoryPanel";
-import { autoPlaceText } from "@/components/reservations/placementTexts";
-import { isApiHttpError } from "@/services/apiClient";
+import { wallClock } from "@/lib/bookings/day";
+import { BookingFormDialog } from "@/components/reservations/day/BookingFormDialog";
+import { BookingSheet } from "@/components/reservations/day/BookingSheet";
+import { useBookingActions } from "@/components/reservations/day/useBookingActions";
+import { usePlanRoom } from "@/components/reservations/day/usePlanRoom";
+import { bookingStatusClassName, bookingStatusLabel } from "@/components/reservations/bookingStatus";
+import type { DayBooking } from "@/services/bookingDayService";
 import { GuaranteesToProcessCard } from "@/components/reservations/GuaranteesToProcessCard";
 import { GuaranteeListBadge } from "@/components/reservations/GuaranteeListBadge";
 import { bookingSourceClassName, bookingSourceLabel } from "@/components/reservations/bookingSourceLabels";
 import {
-  acceptBooking,
-  assignBookingLocations,
-  autoPlaceBooking,
-  denyBooking,
-  getBookingAvailability,
-  getBookingById,
-  getDeletionReasonsForBookings,
   listBookings,
-  type BookingDetail,
   type BookingListItemApi,
-  type DeletionReason,
   type ReservationListFilters,
-  type ReservationStatus,
 } from "@/services/reservationsService";
 import {
   CalendarClock,
@@ -71,30 +62,6 @@ const SOURCE_OPTIONS: Array<{ value: string; label: string }> = [
 
 const PAGE_SIZE_OPTIONS = [10, 20, 50];
 
-const statusLabel = (status: ReservationStatus): string => {
-  const key = String(status).toLowerCase();
-  if (key === "pending") return "En attente";
-  if (key === "confirmed") return "Confirmée";
-  if (key === "seated") return "Installée";
-  if (key === "denied") return "Refusée";
-  if (key === "cancelled") return "Annulée";
-  if (key === "no_show") return "Absent";
-  if (key === "completed" || key === "0") return "Terminée";
-  // Réservation en ligne qui attend l'enregistrement de la carte bancaire.
-  if (key === "awaiting_guarantee") return "Carte en attente";
-  return key;
-};
-
-const statusClassName = (status: ReservationStatus): string => {
-  const key = String(status).toLowerCase();
-  if (key === "pending") return "bg-amber-100 text-amber-800 border-transparent";
-  if (key === "confirmed") return "bg-emerald-100 text-emerald-800 border-transparent";
-  if (key === "seated") return "bg-sky-100 text-sky-800 border-transparent";
-  if (key === "awaiting_guarantee") return "bg-amber-100 text-amber-800 border-transparent";
-  if (key === "completed" || key === "0") return "bg-zinc-100 text-zinc-700 border-transparent";
-  return "bg-rose-100 text-rose-800 border-transparent";
-};
-
 const sourceLabel = bookingSourceLabel;
 const sourceClassName = bookingSourceClassName;
 
@@ -106,371 +73,6 @@ const getVisiblePages = (current: number, total: number): number[] => {
   const pages = new Set<number>([1, total, current, current - 1, current + 1]);
   return [...pages].filter((value) => value >= 1 && value <= total).sort((a, b) => a - b);
 };
-
-interface BookingDetailsSheetProps {
-  bookingId: string | null;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}
-
-function BookingDetailsSheet({ bookingId, open, onOpenChange }: BookingDetailsSheetProps) {
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
-  const [deletionReasonId, setDeletionReasonId] = useState<string>("");
-  const [selectedLocationIds, setSelectedLocationIds] = useState<string[]>([]);
-
-  const detailQuery = useQuery({
-    queryKey: bookingId ? qk.reservations.detail(bookingId) : ["reservations", "detail", "none"],
-    queryFn: () => getBookingById(bookingId as string),
-    enabled: open && Boolean(bookingId),
-  });
-
-  const deletionReasonsQuery = useQuery({
-    queryKey: qk.reservations.deletionReasons,
-    queryFn: getDeletionReasonsForBookings,
-    enabled: open,
-  });
-
-  const availabilityDate = useMemo(() => {
-    const seconds = detailQuery.data?.booking_date_from;
-    return seconds ? format(new Date(seconds * 1000), "yyyy-MM-dd") : null;
-  }, [detailQuery.data?.booking_date_from]);
-
-  const availabilityQuery = useQuery({
-    queryKey: availabilityDate ? qk.reservations.availability(availabilityDate) : ["reservations", "availability", "none"],
-    queryFn: () => getBookingAvailability(availabilityDate as string),
-    enabled: open && Boolean(availabilityDate),
-  });
-
-  useEffect(() => {
-    if (!detailQuery.data) {
-      setSelectedLocationIds([]);
-      return;
-    }
-
-    setSelectedLocationIds(detailQuery.data.locations.map((location) => location.location_id));
-    setDeletionReasonId("");
-  }, [detailQuery.data]);
-
-  const acceptMutation = useMutation({
-    mutationFn: (id: string) => acceptBooking(id),
-    onSuccess: async (updatedBooking) => {
-      toast({ title: "Réservation acceptée" });
-      await queryClient.invalidateQueries({ queryKey: qk.reservations.all });
-      queryClient.setQueryData(qk.reservations.detail(updatedBooking.booking_id), updatedBooking);
-    },
-    onError: () => {
-      toast({
-        title: "Erreur",
-        description: "Impossible d'accepter cette réservation.",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const denyMutation = useMutation({
-    mutationFn: (id: string) => denyBooking(id, deletionReasonId ? { deletion_reason_id: deletionReasonId } : {}),
-    onSuccess: async (updatedBooking) => {
-      toast({ title: "Réservation refusée" });
-      await queryClient.invalidateQueries({ queryKey: qk.reservations.all });
-      queryClient.setQueryData(qk.reservations.detail(updatedBooking.booking_id), updatedBooking);
-      setDeletionReasonId("");
-    },
-    onError: () => {
-      toast({
-        title: "Erreur",
-        description: "Impossible de refuser cette réservation.",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const updateLocationsMutation = useMutation({
-    mutationFn: async (booking: BookingDetail) => {
-      const locationMap = new Map<string, { location_name: string; location_desc?: string }>();
-
-      booking.locations.forEach((location) => {
-        locationMap.set(location.location_id, {
-          location_name: location.location_name,
-          location_desc: location.location_desc,
-        });
-      });
-
-      availabilityQuery.data?.locations.forEach((location) => {
-        const locationId = String(location.location_id ?? "");
-        if (!locationId) {
-          return;
-        }
-
-        const locationName = String(location.location_name ?? "");
-        const locationDescRaw = location.location_desc;
-        const locationDesc = typeof locationDescRaw === "string" ? locationDescRaw : "";
-
-        locationMap.set(locationId, {
-          location_name: locationName,
-          location_desc: locationDesc,
-        });
-      });
-
-      const payloadLocations = selectedLocationIds.map((locationId) => {
-        const ref = locationMap.get(locationId);
-        return {
-          booking_id: booking.booking_id,
-          location_id: locationId,
-          location_name: ref?.location_name ?? "",
-          location_desc: ref?.location_desc ?? "",
-        };
-      });
-
-      return assignBookingLocations(booking.booking_id, { locations: payloadLocations });
-    },
-    onSuccess: async (updatedBooking) => {
-      toast({ title: "Tables attribuées mises à jour" });
-      await queryClient.invalidateQueries({ queryKey: qk.reservations.all });
-      queryClient.setQueryData(qk.reservations.detail(updatedBooking.booking_id), updatedBooking);
-    },
-    onError: () => {
-      toast({
-        title: "Erreur",
-        description: "Impossible de modifier les tables attribuées.",
-        variant: "destructive",
-      });
-    },
-  });
-
-  // Bouton « Placement automatique » (API §4.4) : réorganisation comprise,
-  // jamais le jour même ; refusé sur des tables choisies par l'équipe.
-  const autoPlaceMutation = useMutation({
-    mutationFn: (bookingId: string) => autoPlaceBooking(bookingId),
-    onSuccess: async (result) => {
-      toast({ title: "Placement automatique", description: autoPlaceText(result.placed, result.moved) });
-      await queryClient.invalidateQueries({ queryKey: qk.reservations.all });
-    },
-    onError: (error) => {
-      const body = isApiHttpError(error) ? (error.responseBody as { message?: unknown } | undefined) : undefined;
-      toast({
-        title: "Erreur",
-        description: typeof body?.message === "string" && body.message ? body.message : "Impossible de placer la réservation.",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const detail = detailQuery.data;
-  const canAccept = detail?.status === "pending";
-  // Une demande se refuse ; une réservation confirmée s'annule (l'API refuse
-  // « confirmée → refusée »).
-  const canDeny = detail?.status === "pending";
-
-  const locationOptions = useMemo(() => {
-    const fromAvailability = (availabilityQuery.data?.locations ?? []).map((location) => {
-      const locationId = String(location.location_id ?? "");
-      const locationName = String(location.location_name ?? locationId);
-      return {
-        location_id: locationId,
-        location_name: locationName,
-      };
-    }).filter((location) => location.location_id !== "");
-
-    if (fromAvailability.length > 0) {
-      return fromAvailability;
-    }
-
-    return (detail?.locations ?? []).map((location) => ({
-      location_id: location.location_id,
-      location_name: location.location_name,
-    }));
-  }, [availabilityQuery.data?.locations, detail?.locations]);
-
-  // Placement automatique par table : tables proposées pour une réservation sans table ou « à placer ».
-  const suggestedIds = detail?.suggested_location_ids ?? [];
-  const suggestionLabel = suggestedIds
-    .map((id) => locationOptions.find((location) => location.location_id === id)?.location_name ?? id)
-    .join(" + ");
-  const suggestionApplied =
-    suggestedIds.length > 0 &&
-    suggestedIds.length === selectedLocationIds.length &&
-    suggestedIds.every((id) => selectedLocationIds.includes(id));
-  const autoPlaced = (detail?.locations ?? []).some((location) => location.assigned_by === "auto");
-  const staffTables = (detail?.locations ?? []).some((location) => location.assigned_by !== "auto");
-  const closedNames = (detail?.closed_location_ids ?? [])
-    .map((id) => locationOptions.find((location) => location.location_id === id)?.location_name ?? id)
-    .join(", ");
-  const canAutoPlace =
-    detail?.status === "confirmed" && !staffTables && (detail.needs_placement === true || suggestedIds.length > 0);
-
-  const toggleLocation = (locationId: string, checked: boolean) => {
-    if (checked) {
-      setSelectedLocationIds((prev) => (prev.includes(locationId) ? prev : [...prev, locationId]));
-      return;
-    }
-
-    setSelectedLocationIds((prev) => prev.filter((id) => id !== locationId));
-  };
-
-  return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
-        <SheetHeader>
-          <SheetTitle>Détail réservation</SheetTitle>
-        </SheetHeader>
-
-        {detailQuery.isLoading ? (
-          <div className="space-y-3 pt-6">
-            {[1, 2, 3, 4].map((index) => (
-              <Skeleton key={index} className="h-12" />
-            ))}
-          </div>
-        ) : !detail ? (
-          <div className="pt-6 text-sm text-muted-foreground">Impossible de charger le détail.</div>
-        ) : (
-          <div className="space-y-6 pt-6">
-            <div className="grid gap-3 md:grid-cols-2">
-              <div className="rounded-md border p-3">
-                <p className="text-xs uppercase text-muted-foreground">Numéro</p>
-                <p className="text-sm font-medium">{detail.booking_number}</p>
-              </div>
-              <div className="rounded-md border p-3">
-                <p className="text-xs uppercase text-muted-foreground">Statut</p>
-                <Badge className={statusClassName(detail.status)}>{statusLabel(detail.status)}</Badge>
-              </div>
-              <div className="rounded-md border p-3">
-                <p className="text-xs uppercase text-muted-foreground">Client</p>
-                <p className="text-sm font-medium">{detail.customer?.customer_name || "-"}</p>
-              </div>
-              <div className="rounded-md border p-3">
-                <p className="text-xs uppercase text-muted-foreground">Téléphone</p>
-                <p className="text-sm font-medium">{detail.customer?.customer_tel || "-"}</p>
-              </div>
-              <div className="rounded-md border p-3">
-                <p className="text-xs uppercase text-muted-foreground">Début</p>
-                <p className="text-sm font-medium">{formatReservationDate(detail.booking_date_from)}</p>
-              </div>
-              <div className="rounded-md border p-3">
-                <p className="text-xs uppercase text-muted-foreground">Fin</p>
-                <p className="text-sm font-medium">{formatReservationDate(detail.booking_date_to)}</p>
-              </div>
-            </div>
-
-            <BookingGuaranteePanel bookingId={detail.booking_id} />
-
-            <div className="space-y-2">
-              <h3 className="text-sm font-semibold">Tables attribuées</h3>
-              {detail.needs_placement && (
-                <p className="rounded-md bg-orange-50 px-3 py-2 text-sm text-orange-800">
-                  À placer : aucune table libre ne convenait. Attribuez-lui une table.
-                </p>
-              )}
-              {closedNames && (
-                <p className="rounded-md bg-orange-50 px-3 py-2 text-sm text-orange-800">
-                  Table fermée : {closedNames} {(detail.closed_location_ids?.length ?? 0) > 1 ? "sont fermées" : "est fermée"} à la
-                  réservation ce jour-là. La réservation y reste, car l'équipe l'y a placée ; changez-la de table si besoin.
-                </p>
-              )}
-              {canAutoPlace && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
-                  <span className="text-muted-foreground">
-                    Le placement automatique peut déplacer des réservations des jours suivants pour faire de la place.
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={autoPlaceMutation.isPending}
-                    onClick={() => autoPlaceMutation.mutate(detail.booking_id)}
-                  >
-                    Placement automatique
-                  </Button>
-                </div>
-              )}
-              {suggestedIds.length > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed px-3 py-2 text-sm">
-                  <span>
-                    Suggestion : <span className="font-medium">{suggestionLabel}</span>
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={suggestionApplied}
-                    onClick={() => setSelectedLocationIds(suggestedIds)}
-                  >
-                    Utiliser la suggestion
-                  </Button>
-                </div>
-              )}
-              {autoPlaced && !detail.needs_placement && (
-                <p className="text-xs text-muted-foreground">Placée automatiquement. Vous pouvez changer ses tables.</p>
-              )}
-              <div className="grid gap-2 rounded-md border p-3">
-                {locationOptions.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Aucune table disponible.</p>
-                ) : (
-                  locationOptions.map((location) => (
-                    <label key={location.location_id} className="flex items-center gap-3 text-sm">
-                      <Checkbox
-                        checked={selectedLocationIds.includes(location.location_id)}
-                        onCheckedChange={(checked) => toggleLocation(location.location_id, checked === true)}
-                      />
-                      <span>{location.location_name}</span>
-                    </label>
-                  ))
-                )}
-              </div>
-              <Button
-                variant="outline"
-                disabled={!detail || updateLocationsMutation.isPending}
-                onClick={() => detail && updateLocationsMutation.mutate(detail)}
-              >
-                {updateLocationsMutation.isPending ? "Mise à jour..." : "Enregistrer les tables"}
-              </Button>
-            </div>
-
-            <div className="space-y-3 rounded-md border p-4">
-              <h3 className="text-sm font-semibold">Actions staff</h3>
-
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  disabled={!canAccept || acceptMutation.isPending}
-                  onClick={() => detail && acceptMutation.mutate(detail.booking_id)}
-                >
-                  {acceptMutation.isPending ? "Acceptation..." : "Accepter"}
-                </Button>
-
-                <div className="flex min-w-[260px] flex-1 items-center gap-2">
-                  <Select value={deletionReasonId} onValueChange={setDeletionReasonId}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Raison de refus" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(deletionReasonsQuery.data ?? []).map((reason: DeletionReason) => (
-                        <SelectItem key={reason.deletion_reason_id} value={reason.deletion_reason_id}>
-                          {reason.label || reason.deletion_reason_desc}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-
-                  <Button
-                    variant="destructive"
-                    disabled={!canDeny || denyMutation.isPending || (deletionReasonsQuery.data?.length ?? 0) > 0 && !deletionReasonId}
-                    onClick={() => detail && denyMutation.mutate(detail.booking_id)}
-                  >
-                    {denyMutation.isPending ? "Refus..." : "Refuser"}
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            <BookingHistoryPanel
-              bookingId={detail.booking_id}
-              tableName={(id) => locationOptions.find((location) => location.location_id === id)?.location_name}
-            />
-          </div>
-        )}
-      </SheetContent>
-    </Sheet>
-  );
-}
 
 const ReservationsListPage = () => {
   const [page, setPage] = useState(1);
@@ -492,7 +94,9 @@ const ReservationsListPage = () => {
     return raw && /^\d{1,3}$/.test(raw) ? raw : "";
   });
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
-  const [detailOpen, setDetailOpen] = useState(false);
+  const [form, setForm] = useState<{ booking: DayBooking; date: string; timezone: string } | null>(null);
+  const room = usePlanRoom();
+  const actions = useBookingActions();
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -570,7 +174,7 @@ const ReservationsListPage = () => {
       // sans empreinte activée, la colonne reste telle quelle.
       render: (value: string, row: BookingListItemApi) => (
         <div className="flex flex-wrap items-center gap-1">
-          <Badge className={statusClassName(value)}>{statusLabel(value)}</Badge>
+          <Badge className={bookingStatusClassName(value)}>{bookingStatusLabel(value)}</Badge>
           <GuaranteeListBadge status={row.guarantee_status} />
           {row.needs_placement && (
             <Badge className="whitespace-nowrap border-transparent bg-orange-100 text-orange-800" title="Aucune table libre : attribuez-lui une table">
@@ -625,12 +229,10 @@ const ReservationsListPage = () => {
 
   const openDetails = (row: BookingListItemApi) => {
     setSelectedBookingId(row.booking_id);
-    setDetailOpen(true);
   };
 
   const openDetailsById = (bookingId: string) => {
     setSelectedBookingId(bookingId);
-    setDetailOpen(true);
   };
 
   return (
@@ -638,7 +240,7 @@ const ReservationsListPage = () => {
       <PageContainer
         header={
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <h1 className="text-3xl font-bold text-foreground">Liste des réservations</h1>
+            <h1 className="text-3xl font-bold text-foreground">Liste complète des réservations</h1>
             <p className="text-sm text-muted-foreground">
               {metadata.totalItems} réservation{metadata.totalItems > 1 ? "s" : ""}
             </p>
@@ -811,16 +413,25 @@ const ReservationsListPage = () => {
         </div>
       </PageContainer>
 
-      <BookingDetailsSheet
+      <BookingSheet
         bookingId={selectedBookingId}
-        open={detailOpen}
-        onOpenChange={(nextOpen) => {
-          setDetailOpen(nextOpen);
-          if (!nextOpen) {
-            setSelectedBookingId(null);
-          }
-        }}
+        room={room}
+        actions={actions}
+        onClose={() => setSelectedBookingId(null)}
+        onEdit={(booking, timezone) =>
+          setForm({ booking, timezone, date: wallClock(booking.booking_date_from, timezone).date })
+        }
       />
+      {form && (
+        <BookingFormDialog
+          seed={form}
+          timezone={form.timezone}
+          room={room}
+          onClose={() => setForm(null)}
+          onSaved={() => undefined}
+        />
+      )}
+      {actions.dialogs}
     </DashboardLayout>
   );
 };

@@ -67,10 +67,3 @@ export const closureEffectsText = (result: BookingClosureResult, reopened = fals
   if (!parts.length) return reopened ? "Aucune réservation à replacer." : "Aucune réservation à venir n'est concernée.";
   return parts.join(" ");
 };
-
-/** Message après le bouton « Placement automatique ». */
-export const autoPlaceText = (placed: boolean, moved: number): string => {
-  if (!placed) return "Aucune table libre : la réservation reste à placer.";
-  if (moved > 0) return `Réservation placée ; ${plural(moved, "autre réservation a été déplacée", "autres réservations ont été déplacées")} pour faire de la place.`;
-  return "Réservation placée.";
-};

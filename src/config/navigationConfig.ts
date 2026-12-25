@@ -30,6 +30,8 @@ import {
   ClipboardList,
   AppWindow,
   UsersRound,
+  CalendarCheck,
+
   CalendarDays,
 } from 'lucide-react';
 
@@ -158,8 +160,22 @@ export const navigationConfig: NavigationItem[] = [
     requiredModule: 'bookings',
     subItems: [
       {
+        id: 'reservations-day',
+        label: 'Journée',
+        icon: CalendarCheck,
+        path: '/reservations/day',
+        requiredModule: 'bookings',
+      },
+      {
+        id: 'reservations-calendar',
+        label: 'Calendrier',
+        icon: CalendarDays,
+        path: '/reservations/calendar',
+        requiredModule: 'bookings',
+      },
+      {
         id: 'reservations-list',
-        label: 'Liste des réservations',
+        label: 'Liste complète',
         icon: ClipboardList,
         path: '/reservations/list',
         requiredModule: 'bookings',

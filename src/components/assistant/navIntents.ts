@@ -27,7 +27,7 @@ const FILTERED_PAGES: Record<string, { channel?: boolean; employee?: boolean }> 
   pointages: { employee: true },
 };
 
-const GENERIC_TITLES = new Set(['Paramètres', 'Gestion', 'Activité', 'Hub', 'Statistiques', "Vue d'ensemble"]);
+const GENERIC_TITLES = new Set(['Paramètres', 'Gestion', 'Activité', 'Hub', 'Statistiques', "Vue d'ensemble", 'Journée', 'Calendrier', 'Liste complète']);
 
 interface NavPage {
   id: string;

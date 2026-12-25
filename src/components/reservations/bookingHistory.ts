@@ -63,10 +63,13 @@ function modificationDetails(md: Record<string, unknown>, names: TableNames): st
   if (party) parts.push(`couverts : ${num(party.from) ?? "-"} → ${num(party.to) ?? "-"}`);
   if (change(md.customer_id)) parts.push("client changé");
   if (md.comment_changed === true) parts.push("note modifiée");
+  if (md.customer_note_changed === true) parts.push("note du client modifiée");
+  if (typeof md.customer_vip === "boolean") parts.push(md.customer_vip ? "client noté VIP" : "client plus noté VIP");
   const st = change(md.status);
   if (st) parts.push(`statut : ${status(st.from)} → ${status(st.to)}`);
   const tables = change(md.location_ids);
   if (tables) parts.push(`tables : ${tableList(ids(tables.to), names)}`);
+  if (md.over_capacity === true) parts.push("enregistrée malgré un créneau complet");
   return parts.join(" ; ");
 }
 

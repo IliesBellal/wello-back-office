@@ -33,6 +33,8 @@ import {
   Home,
   ShoppingBag,
   UsersRound,
+  CalendarCheck,
+
   CalendarDays,
   Printer,
   ChefHat,
@@ -212,8 +214,22 @@ export const NAV_ITEMS: NavItem[] = [
     requiredModule: 'bookings',
     children: [
       {
+        id: 'reservations-day',
+        title: 'Journée',
+        icon: CalendarCheck,
+        href: '/reservations/day',
+        requiredModule: 'bookings',
+      },
+      {
+        id: 'reservations-calendar',
+        title: 'Calendrier',
+        icon: CalendarDays,
+        href: '/reservations/calendar',
+        requiredModule: 'bookings',
+      },
+      {
         id: 'reservations-list',
-        title: 'Liste des réservations',
+        title: 'Liste complète',
         icon: ClipboardList,
         href: '/reservations/list',
         requiredModule: 'bookings',
